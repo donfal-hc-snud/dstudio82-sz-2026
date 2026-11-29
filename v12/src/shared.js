@@ -75,6 +75,8 @@ export class SharedGallery {
     if (!gallery || gallery.version !== 1 || gallery.sequence < this.gallery.sequence) return;
     this.loaded = true;
     const firstRestore = this.gallery.sequence === 0 && gallery.sequence > 0;
+    // Another screen pressed All clear since the last read.
+    if ((gallery.clears ?? 0) > (this.gallery.clears ?? 0) && this.gallery.sequence > 0) this.onClear?.();
     this.gallery = gallery;
     if (firstRestore) this.onRestore();
   }

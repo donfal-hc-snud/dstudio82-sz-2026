@@ -16,3 +16,7 @@ button,input,select{font:inherit;color:inherit}button,select{height:28px;width:1
 /* v12: version shown at the bottom left, in place of the version menu. */
 #version-label{position:fixed;z-index:4;left:16px;bottom:4px;margin:0;font:11px/18px OFBitmap,monospace;color:#afafaf;pointer-events:none}body.inverted #version-label{color:#414141}
 #all-clear{background:#5a3a3a}
+
+/* Leave room for the v12 label under the left panel. */
+.left{bottom:28px}
+@media (max-width:649px){.left{bottom:16px}}

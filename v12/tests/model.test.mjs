@@ -9,3 +9,12 @@ test('gap periodicity, no future geometry and freeze histories',()=>{const g=gen
 test('SHIFT RIGHT layout, stable colors and per-curve arc interpolation',()=>{assert.deepEqual(layoutPoint([1,2,3],2,{px:3,py:-5}),[7,-3,3]);assert.deepEqual(curveColor(1,2),curveColor(1,2));assert.notDeepEqual(curveColor(1,2),curveColor(1,3));const g=generate();const p0=curveAt(g.curves[0],0).p,p1=curveAt(g.curves[0],1).p;close(p0[1]-p1[1],3);});
 test('all 10 native v11 flat geometry cases: coordinates, normals and reveal time',()=>{const cases=JSON.parse(readFileSync(new URL('./native-fixture.json',import.meta.url))).filter(c=>!c.helix);let count=0;for(const data of cases){const g=generate({meter:data.meter,startRight:true});assert.equal(g.path.length,data.points.length);for(let i=0;i<g.path.length;i++){const actual=[...g.path[i].p,...g.path[i].n,g.path[i].birth];for(let j=0;j<7;j++){close(actual[j],data.points[i][j],2e-8);count++;}}}assert.equal(cases.length,10);assert.ok(count>25000);});
 test('the jing follows ripple births of the displayed curve only',async()=>{const {AudioEngine}=await import('../src/audio.js');const l=new Loop(0,()=>1);let shown=l;const audio=new AudioEngine(()=>shown,()=>{});audio.armTime=.5;assert.equal(audio.plan(.6,3.99).length,0);let events=audio.plan(3.9,4.1);assert.deepEqual(events.map(e=>[e.at,e.length]),[[4,4]]);l.selectMeter(9,2);l.update(4);events=audio.plan(4.2,5.4);assert.deepEqual(events.map(e=>+e.at.toFixed(6)),[+(4+4/3).toFixed(6)]);shown={...l,epoch:10.25,active:{duration:2}};events=audio.plan(11,12.3);assert.deepEqual(events.map(e=>e.at),[12.25]);assert.equal(audio.plan(10.45,12.2).length,0);assert.deepEqual(audio.plan(12.35,12.4).map(e=>e.at),[12.25]);});
+
+test('RANDOM colours: seed 0 keeps the original colours, a new seed recolours every curve', () => {
+  const pairs = [[1, 2], [1, 3], [4, 9], [7, 7]];
+  for (const [f, r] of pairs) assert.deepEqual(curveColor(f, r, 0), curveColor(f, r));
+  const a = pairs.map(([f, r]) => curveColor(f, r, 12345)), b = pairs.map(([f, r]) => curveColor(f, r, 67890));
+  assert.ok(a.every((c, i) => JSON.stringify(c) !== JSON.stringify(curveColor(...pairs[i]))));
+  assert.ok(a.every((c, i) => JSON.stringify(c) !== JSON.stringify(b[i])));
+  assert.deepEqual(curveColor(1, 2, 12345), a[0]); // stable for a given seed
+});

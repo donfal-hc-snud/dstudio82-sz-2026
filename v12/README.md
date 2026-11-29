@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.0.0)
+# RhythmicVisual v12 — Web (1.1.0)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -24,7 +24,9 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 - **기본값**: white brightness 0.5 · spectrum opacity 0.1 · spread 250 · softness 1 · resolution 0.1.
 - **고정된 모드**: 레이아웃 SHIFT RIGHT, 스펙트럼 Area: Alternating, 라이트 RAINBOW, 커브 FLAT. 해당 메뉴와 ARC degree 슬라이더는 없습니다. 예전 HELIX 기록도 평면 커브로 그립니다.
 - **삭제한 메뉴**: Version 드롭다운(왼쪽 아래에 `v12` 표기), Connect Palette Gear, Fullscreen.
-- **All clear**: 모든 접속자 화면의 공유 갤러리를 비웁니다. 영구 보관 기록(archive)은 지우지 않으며, 마지막 박자는 유지됩니다. 비운 뒤 화면은 빈 상태이고, 다음 리듬부터 다시 쌓입니다. **Restart my rhythm**은 현재 박자의 기본 리듬을 새로 그립니다.
+- **All clear** (왼쪽 패널 맨 아래): 모든 접속자 화면의 공유 갤러리를 비우고, 모든 화면을 흰 배경(Invert ON)으로 되돌립니다. 영구 보관 기록(archive)은 지우지 않으며, 마지막 박자는 유지됩니다. 비운 뒤 화면은 빈 상태이고, 다음 리듬부터 다시 쌓입니다. **Restart my rhythm**은 현재 박자의 기본 리듬을 새로 그립니다.
+- **Front curve APNG export**: 화면 맨 앞 커브가 처음 그려지는 과정(빛·큰 원 포함)을 1080 × 1440 세로, 24 fps APNG로 저장합니다. 히스토리와 다른 박자 묶음은 제외하고, 커브가 화면을 채우도록 따로 구도를 잡습니다(큰 원은 커지면서 프레임 밖으로 나갑니다). 렌더링 중에는 화면이 잠시 멈추며, 바뀐 영역만 저장해 용량을 줄입니다. 파일 확장자는 호환성을 위해 `.png`입니다.
+- **Curve colors: RANDOM**: 켤 때마다 모든 커브에 새 색을 다시 뽑습니다.
 - **소리**: 징 하나. 화면 맨 앞 가장 최근 커브의 큰 원(리플)이 생길 때마다 울립니다. 화면이 비어 있으면 울리지 않습니다.
 
 ## 브라우저에 맞춘 차이와 제한
@@ -38,9 +40,17 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 
 ## 검증
 
-`npm test`(단위 18개)와 `tests/browser.mjs`, `tests/stress-browser.mjs`(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징을 검사합니다.
+`npm test`(단위 20개)와 `tests/browser.mjs`, `tests/stress-browser.mjs`(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징을 검사합니다.
 
 ## 변경 기록
+
+### v12 1.1.0 (2026-11-29)
+
+- All clear 뒤에도 지난 커브가 남아 보이던 문제 수정: 지난 기록용 MSAA 버퍼를 비워도, 그 위에 그린 것이 없으면 화면으로 넘어가는 사본이 갱신되지 않았습니다.
+- All clear는 모든 화면을 흰 배경으로 되돌리고, 버튼은 왼쪽 패널 맨 아래로 옮겼습니다.
+- Front curve APNG export(1080 × 1440, 24 fps) 추가.
+- RANDOM 색을 켤 때마다 새 색을 다시 지정.
+- 왼쪽 패널 하단 글자가 v12 표기와 겹치지 않게 여백 추가.
 
 ### v12 1.0.0 (2026-11-27)
 
