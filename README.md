@@ -1,6 +1,6 @@
 # RhythmicVisual — Web
 
-현재 배포 중인 웹 버전은 [`v12/`](./v12/)(rhythm-visualiser.vercel.app)와 가벼운 전시용 [`v12-lite/`](./v12-lite/)(rhythm-visualiser-lite.vercel.app)입니다. 최종 v11의 HTML / Three.js 웹 포트는 [`v11/`](./v11/)에 보존합니다. 기존 openFrameworks Spiral Trails 소스도 보존했습니다.
+현재 배포 중인 웹 버전은 [`v12/`](./v12/)(rhythm-visualiser.vercel.app), 가벼운 전시용 [`v12-lite/`](./v12-lite/)(rhythm-visualiser-lite.vercel.app), 그리고 abc 커브 7개를 인터페이스 없이 동시에 그리는 [`v12-litelite/`](./v12-litelite/)(rhythm-visualiser-litelite.vercel.app)입니다. 최종 v11의 HTML / Three.js 웹 포트는 [`v11/`](./v11/)에 보존합니다. 기존 openFrameworks Spiral Trails 소스도 보존했습니다.
 
 Vercel 프로젝트 이름: `rhythm-visualiser` · Root Directory: `v12` · Build: `npm run build` · Output: `dist`.
 
