@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generate, meters, rippleOpacity } from '../src/model.js';
-import { meter, rhythms, state, spacing, maxPoints } from '../src/config.js';
+import { meter, rhythms, state, spacing, maxPoints, maxRender } from '../src/config.js';
 
 const curves = rhythms.map((rhythm, i) => generate({ meter, rhythm, startRight: i % 2 === 1, spacing }));
 
@@ -27,10 +27,10 @@ test('resampled like the Houdini curves: about 0.123 apart, at most 160 points',
   }
 });
 
-test('settings: v12-lite defaults, opacity two thirds, transparent, 0.4 tint', () => {
+test('settings: v12-lite defaults, opacity two thirds, transparent, 0.3 tint, 960 x 540', () => {
   assert.deepEqual([state.brightness, state.spread, state.softness, state.resolution, state.pz], [.3, 280, 1, .1, .8]);
   assert.ok(Math.abs(state.opacity - .05 * 2 / 3) < 1e-12);
-  assert.equal(state.tint, .4); assert.equal(state.transparent, true);
+  assert.equal(state.tint, .3); assert.equal(state.transparent, true); assert.deepEqual(maxRender, { width: 960, height: 540 });
 });
 
 test('jing circle: full until halfway, gone when the curves end', () => {

@@ -50,18 +50,24 @@ try {
   // 3. The picture.
   {
     const { browser, page, errors } = await open([], { width: 1280, height: 800 });
+    // Curves render at most 960 x 540 (here 864 x 540 for a 1280 x 800 window).
+    results.render = await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height]); assert.deepEqual(results.render, [864, 540]);
     results.centre = await page.evaluate(() => { const v = rhythmic.view; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const w of rhythmic.views) for (const k of w.g.path) { const p = v.project(v.world(k.p, w)); x0 = Math.min(x0, p.p[0]); x1 = Math.max(x1, p.p[0]); y0 = Math.min(y0, p.p[1]); y1 = Math.max(y1, p.p[1]); } return { cx: +((x0 + x1) / 2 / v.width).toFixed(3), cy: +((y0 + y1) / 2 / v.height).toFixed(3) }; });
     assert.ok(Math.abs(results.centre.cx - .5) < .03 && Math.abs(results.centre.cy - .5) < .03, 'figure centred');
     // Label above the start of the front curve, near the top of the figure.
     results.label = await page.evaluate(() => { const r = document.querySelector('#meter-label .stack').getBoundingClientRect(), v = rhythmic.view, p = v.project(v.world([0, 0, 0], rhythmic.views[0])); return { bottom: Math.round(r.bottom), top: Math.round(r.top), start: Math.round(p.p[1] * innerHeight / v.height), cx: Math.round((r.left + r.right) / 2), sx: Math.round(p.p[0] * innerWidth / v.width) }; });
     assert.ok(results.label.bottom <= results.label.start && Math.abs(results.label.cx - results.label.sx) <= 2);
+    results.labelCrisp = await page.evaluate(() => /^translate\(-?\d+px, ?-?\d+px\)$/.test(document.getElementById('meter-label').style.transform) && !document.querySelector('canvas#labels')); assert.equal(results.labelCrisp, true, 'label: HTML vector text at whole pixels');
     // Drawn together top to bottom; the jing circle fades from halfway and is gone at the end.
     for (const [name, t] of [['0.6s', .6], ['2.0s', 2], ['3.0s', 3], ['3.95s', 3.95], ['loop-5.5s', 5.5]]) { await show(page, t); await page.screenshot({ path: `test-results/litelite-${name}.png`, omitBackground: true }); }
     results.transparent = alpha('test-results/litelite-2.0s.png');
     assert.equal(results.transparent[0], 0, 'page corner is transparent'); assert.ok(results.transparent[1] > .002, 'curves are drawn');
-    // Random colours: the same for cycles 0–2, new from cycle 3, new again from cycle 6.
-    results.colors = await page.evaluate(async () => { const out = []; for (const c of [0, 1, 2, 3, 5, 6]) { rhythmic.freeze(rhythmic.clock.epoch + c * rhythmic.clock.duration + 1); const f = rhythmic.frame; while (rhythmic.frame < f + 1) await new Promise(r => requestAnimationFrame(r)); out.push(rhythmic.state.colorSeed); } return out; });
-    const [c0, c1, c2, c3, c5, c6] = results.colors; assert.ok(c0 === c1 && c1 === c2 && c2 !== c3 && c3 === c5 && c5 !== c6);
+    // Random colours glide linearly to the next set across three cycles: no steps.
+    results.colors = await page.evaluate(async () => { const at = async c => { rhythmic.freeze(rhythmic.clock.epoch + c * rhythmic.clock.duration); const f = rhythmic.frame; while (rhythmic.frame < f + 1) await new Promise(r => requestAnimationFrame(r)); return rhythmic.state.curveColors.map(x => [...x]); }; return { c0: await at(0), c15: await at(1.5), c3m: await at(2.999), c3: await at(3), c3p: await at(3.001), c6: await at(6) }; });
+    { const d = (a, b) => Math.max(...a.flatMap((x, i) => x.map((v, j) => Math.abs(v - b[i][j])))); const { c0, c15, c3m, c3, c3p, c6 } = results.colors;
+      results.colorCheck = { change0to3: +d(c0, c3).toFixed(3), change3to6: +d(c3, c6).toFixed(3), jumpAt3: +Math.max(d(c3m, c3), d(c3, c3p)).toFixed(5), midpointError: +d(c15, c0.map((x, i) => x.map((v, j) => (v + c3[i][j]) / 2))).toFixed(5) };
+      assert.ok(results.colorCheck.change0to3 > .05 && results.colorCheck.change3to6 > .05, 'a new random colour every three cycles');
+      assert.ok(results.colorCheck.jumpAt3 < .005, 'no step'); assert.ok(results.colorCheck.midpointError < 1e-6, 'linear'); }
     await show(page, 2); await page.screenshot({ path: 'test-results/litelite-colours-cycle0.png', omitBackground: true });
     await show(page, 3 * 4 + 2); await page.screenshot({ path: 'test-results/litelite-colours-cycle3.png', omitBackground: true });
     // Tumbling: dragging turns the 3D view; beams are not rebuilt, only re-stroked.
@@ -75,10 +81,11 @@ try {
     await page.mouse.dblclick(640, 400); await page.waitForFunction(f => rhythmic.frame >= f + 2, await page.evaluate(() => rhythmic.frame));
     results.reset = await page.evaluate(b => rhythmic.view.camera.position.toArray().every((v, i) => Math.abs(v - b.cam[i]) < 1e-3), before);
     assert.equal(results.reset, true);
-    // Resize: the render resolution follows the window (up to 1920 x 1080).
-    await page.setViewportSize({ width: 960, height: 540 }); await show(page, 2);
-    results.resized = await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height]); assert.deepEqual(results.resized, [960, 540]);
-    await page.screenshot({ path: 'test-results/litelite-960x540.png', omitBackground: true });
+    // Resize: the render resolution follows the window, up to 960 x 540.
+    await page.setViewportSize({ width: 640, height: 360 }); await show(page, 2);
+    results.resized = [await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height])]; await page.setViewportSize({ width: 1920, height: 1080 }); await show(page, 2);
+    results.resized.push(await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height])); assert.deepEqual(results.resized, [[640, 360], [960, 540]]);
+    await page.screenshot({ path: 'test-results/litelite-1920x1080.png', omitBackground: true });
     assert.deepEqual(errors, []); await browser.close();
   }
   console.log(JSON.stringify(results, null, 1));

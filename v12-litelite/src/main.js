@@ -1,10 +1,10 @@
 // RhythmicVisual v12-litelite 1.1: seven 12/3 rhythm curves drawn together, top to bottom, in
 // the middle of a transparent page, the v12-lite way. No interface: the settings are fixed
 // below; the view can be tumbled (drag), zoomed (wheel) and reset (double-click or R).
-import { generate, meters, clamp } from './model.js';
+import { generate, meters, clamp, curveColor } from './model.js';
 import { View } from './renderer.js';
 import { AudioEngine } from './audio.js';
-import { meter, rhythms, state, spacing, maxPoints } from './config.js';
+import { meter, rhythms, state, spacing, maxPoints, maxRender } from './config.js';
 
 const $ = id => document.getElementById(id), now = () => performance.now() / 1000;
 const views = rhythms.map((rhythm, i) => {
@@ -24,27 +24,38 @@ const clock = {
   repeating(t) { return t - this.revealEpoch >= this.duration; },
   phase(t) { return this.repeating(t) ? this.cyclePhase(t) : clamp(t - this.revealEpoch, 0, this.duration); },
 };
-// Random colours change every three cycles, on the jing; each restart draws a new set.
+// Random colours: one set per block of three cycles. The colour glides linearly from one set to
+// the next across the three cycles, so it reaches each new random colour exactly on every
+// third jing and keeps moving (no steps). Each restart draws new sets.
 let colorBase = (Math.random() * 2 ** 32) >>> 0;
-const colorSeed = t => (colorBase + Math.floor(clock.cycle(t) / 3) * 0x9e3779b9) >>> 0;
+const colorSeed = k => (colorBase + k * 0x9e3779b9) >>> 0;
+function curveColors(t) {
+  const blocks = Math.max(0, t - clock.epoch) / (3 * clock.duration), k = Math.floor(blocks), f = blocks - k;
+  state.colorSeed = colorSeed(k);
+  return views.map(v => { const a = curveColor(v.figure, v.id, colorSeed(k)), b = curveColor(v.figure, v.id, colorSeed(k + 1)); return a.map((x, i) => x + (b[i] - x) * f); });
+}
 
 let view, stopped = false, frame = 0, warmup = 0, frozen = null; // frozen: test hook, a fixed time to draw
 const audio = new AudioEngine(clock, message => console.warn(message));
 const lead = .12; // start a moment ahead so the first jing is scheduled on time
 function begin(withSound) {
-  if (withSound) audio.arm(now());
+  const t = now();
   colorBase = (Math.random() * 2 ** 32) >>> 0;
-  clock.start(now() + lead);
+  clock.start(t + lead);
+  // Arm after the clock is set: the first strike (at the start) is scheduled right here.
+  if (withSound) audio.arm(t);
 }
 
-// The meter, 12 over 3, written above the start of the curves (HTML text, as in v12-lite).
+// The meter, 12 over 3, written above the start of the curves. It is HTML text in the page's own
+// vector font, not part of the 960 x 540 rendering, so it never shows its pixels.
 const label = $('meter-label');
 label.querySelector('.n').textContent = meters[meter].total;
 label.querySelector('.d').textContent = meters[meter].division;
 function placeLabel() {
   const p = view.project(view.world([0, 0, 0], views[0]));
   label.hidden = !p;
-  if (p) label.style.transform = `translate(${(p.p[0] * innerWidth / view.width).toFixed(1)}px,${(p.p[1] * innerHeight / view.height).toFixed(1)}px)`;
+  // Whole CSS pixels: the vector text stays sharp however low the curves render.
+  if (p) label.style.transform = `translate(${Math.round(p.p[0] * innerWidth / view.width)}px,${Math.round(p.p[1] * innerHeight / view.height)}px)`;
 }
 
 function animate() {
@@ -52,8 +63,9 @@ function animate() {
   requestAnimationFrame(animate);
   try {
     const t = frozen ?? now();
-    state.colorSeed = colorSeed(t);
+    state.curveColors = curveColors(t);
     view.render(views, clock, state, t);
+    audio.tick(); // also from the frame loop, in case the timer is starved by slow frames
     placeLabel();
     frame++;
   } catch (e) { stopped = true; console.error(e); $('error').hidden = false; $('error').textContent = 'Rendering stopped: ' + e.message; }
@@ -62,6 +74,7 @@ function animate() {
 try {
   const [created] = await Promise.all([View.create($('stage')), audio.init()]);
   view = created;
+  view.maxRender = maxRender; view.resize();
   view.frame(views);
   // Build all seven spectra (the slow, CPU-heavy part) and let the GPU finish the first
   // picture before the clock starts, so neither delays the drawing or the first jing.
