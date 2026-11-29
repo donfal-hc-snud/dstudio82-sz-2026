@@ -17,8 +17,9 @@ export function curveAt(c,q){q=clamp(q);const target=q*c.length;let lo=0,hi=c.ar
 export const timeAt=(c,q)=>c.start+c.duration*revealInverse(q,c.ratio);
 export const progress=(c,phase)=>reveal((phase-c.start)/c.duration,c.ratio);
 export function generate(settings={}){const {helix:_legacyHelix,...rest}=settings,s={...defaults,...rest},meter=meters[s.meter];if(!meter)throw Error('Invalid meter.');const values=parseRhythm(s.rhythm,meter),curves=[],path=[];let accumulated=0;
- for(let j=0;j<values.length;j++){const value=values[j],samples=[],r=value/2,sign=j%2?-1:1;
-  for(let k=0;k<=128;k++){const theta=Math.PI*k/128;
+ // litelite: `spacing` resamples each semicircle at an even arc spacing (v12: 128 segments each).
+ for(let j=0;j<values.length;j++){const value=values[j],samples=[],r=value/2,sign=j%2?-1:1,segments=s.spacing?Math.max(2,Math.round(Math.PI*r/s.spacing)):128;
+  for(let k=0;k<=segments;k++){const theta=Math.PI*k/segments;
    const p=[sign*r*Math.sin(theta),-accumulated-r+r*Math.cos(theta),0],tangent=norm([sign*Math.cos(theta),-Math.sin(theta),0]),n=rightNormal(tangent);samples.push({p,n,tangent});}
   if(curves.length)samples[0]=structuredClone(curves.at(-1).samples.at(-1));const arc=[0];for(let k=1;k<samples.length;k++)arc.push(arc.at(-1)+length(sub(samples[k].p,samples[k-1].p)));curves.push({value,start:accumulated/3,duration:value/3,samples,arc,length:arc.at(-1)});accumulated+=value;}
  const speed=.675*Math.min(...curves.map(c=>c.length/c.duration)),origin=[...curves[0].samples[0].p];let distance=0;
@@ -52,4 +53,6 @@ export class Loop{
 export function layoutPoint(p,slot,state){return [p[0]+state.px*slot,p[1]+state.py,p[2]];}
 export function layerViews(loop,state,now){const out=[];if(loop.empty)return out;const add=(figure,age,current)=>{const slot=age;const one=(g,id,depth,live)=>out.push({g,id,figure:figure.id,slot,depth,live,key:`${figure.id}:${id}`});if(state.history)for(let j=figure.history.length;j>0;j--)one(figure.history[j-1].geometry,figure.history[j-1].id,current?j-1+loop.retreat(now):j,false);one(figure.active,figure.revision,0,current);};for(let i=loop.figures.length;i>0;i--)add(loop.figures[i-1],i-1+loop.layoutProgress(now),false);add({active:loop.active,history:loop.history,id:loop.figureId,revision:loop.revision},0,true);return out;}
 export function curveColor(figure,revision,seed=0){const mask=(1n<<64n)-1n;let h=BigInt(revision)^(BigInt(figure)*0x9e3779b97f4a7c15n&mask)^(BigInt(seed>>>0)*0xd1b54a32d192ed03n&mask);h=((h^(h>>30n))*0xbf58476d1ce4e5b9n)&mask;h=((h^(h>>27n))*0x94d049bb133111ebn)&mask;h^=h>>31n;const hue=Number(h&0xffffffn)/0x1000000*6,s=.72+Number(h>>24n&255n)/255*.16,f=hue%1,p=1-s,q=1-s*f,t=1-s*(1-f);return [[1,t,p],[q,1,p],[p,1,t],[p,q,1],[t,p,1],[1,p,q]][Math.floor(hue)];}
-export function rippleOpacity(phase,duration){if(phase<0||phase>=duration)return 0;const p=1.3*phase/duration;if(p<=1)return 1-.5*p;const t=clamp((p-1)/.3);return .5*(1-t*t*(3-2*t));}
+// litelite: the jing circle stays fully black for the first half of the drawing, then fades
+// out so it is gone exactly when the curves reach their ends.
+export function rippleOpacity(phase,duration){if(phase<0||phase>=duration)return 0;const t=clamp((phase/duration-.5)/.5);return 1-t*t*(3-2*t);}
