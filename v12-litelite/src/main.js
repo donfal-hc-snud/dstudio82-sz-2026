@@ -4,7 +4,7 @@
 import { generate, meters, clamp, curveColor } from './model.js';
 import { View } from './renderer.js';
 import { AudioEngine } from './audio.js';
-import { meter, rhythms, state, spacing, maxPoints, maxRender } from './config.js';
+import { meter, rhythms, state, spacing, maxPoints, maxRender, colorHold, colorGlide } from './config.js';
 
 const $ = id => document.getElementById(id), now = () => performance.now() / 1000;
 const views = rhythms.map((rhythm, i) => {
@@ -24,13 +24,13 @@ const clock = {
   repeating(t) { return t - this.revealEpoch >= this.duration; },
   phase(t) { return this.repeating(t) ? this.cyclePhase(t) : clamp(t - this.revealEpoch, 0, this.duration); },
 };
-// Random colours: one set per block of three cycles. The colour glides linearly from one set to
-// the next across the three cycles, so it reaches each new random colour exactly on every
-// third jing and keeps moving (no steps). Each restart draws new sets.
+// Random colours, fully random per curve: hold a colour for 3 cycles, glide linearly to the next
+// random colour over the next 3 cycles, hold that one for 3 cycles, and so on.
 let colorBase = (Math.random() * 2 ** 32) >>> 0;
 const colorSeed = k => (colorBase + k * 0x9e3779b9) >>> 0;
 function curveColors(t) {
-  const blocks = Math.max(0, t - clock.epoch) / (3 * clock.duration), k = Math.floor(blocks), f = blocks - k;
+  const cycles = Math.max(0, t - clock.epoch) / clock.duration, period = colorHold + colorGlide;
+  const k = Math.floor(cycles / period), f = clamp((cycles - k * period - colorHold) / colorGlide);
   state.colorSeed = colorSeed(k);
   return views.map(v => { const a = curveColor(v.figure, v.id, colorSeed(k)), b = curveColor(v.figure, v.id, colorSeed(k + 1)); return a.map((x, i) => x + (b[i] - x) * f); });
 }
@@ -40,6 +40,7 @@ const audio = new AudioEngine(clock, message => console.warn(message));
 const lead = .12; // start a moment ahead so the first jing is scheduled on time
 function begin(withSound) {
   const t = now();
+  if (Number.isFinite(clock.epoch)) return;
   colorBase = (Math.random() * 2 ** 32) >>> 0;
   clock.start(t + lead);
   // Arm after the clock is set: the first strike (at the start) is scheduled right here.
@@ -82,11 +83,12 @@ try {
   view.render(views, clock, state, now());
   await new Promise(r => requestAnimationFrame(() => { view.render(views, clock, state, now()); requestAnimationFrame(r); }));
   warmup = performance.now() - built;
-  const sound = await audio.resume();
-  begin(sound);
-  if (!sound) {
-    // The browser blocks sound until the page is touched. The first click, tap, drag or key
-    // enables it and restarts the drawing from the top together with the jing.
+  // The jing always sounds at the very start: the drawing does not begin before sound can play.
+  // Where the browser allows autoplay (exhibition Chrome flag) that is at once. Otherwise the page
+  // waits at the start (12/3 and the start points) until the first click, tap, drag or key,
+  // which enables sound; the drawing and the jing then begin together.
+  if (await audio.resume()) begin(true);
+  else {
     const unlock = async () => {
       if (!(await audio.resume(2))) return;
       for (const type of ['pointerdown', 'keydown', 'touchend']) removeEventListener(type, unlock, true);

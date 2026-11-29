@@ -5,10 +5,11 @@ const { chromium } = await import('playwright').catch(() => import(pathToFileURL
 const base = process.env.TEST_URL || 'http://127.0.0.1:5174';
 await mkdir('test-results', { recursive: true });
 const results = {};
-async function open(args, viewport = { width: 1280, height: 800 }) {
+async function open(args, viewport = { width: 1280, height: 800 }, init = null) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist', ...args] });
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }), errors = [];
   page.setDefaultTimeout(120000);
+  if (init) await page.addInitScript(init);
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(base); await page.waitForFunction(() => window.rhythmic?.frame >= 5);
   return { browser, page, errors };
@@ -34,22 +35,25 @@ try {
     assert.ok(results.loopStrike !== null && results.loopStrike < .01);
     assert.deepEqual(errors, []); await browser.close();
   }
-  // 2. Default browser policy: the first click enables sound and restarts the drawing with the jing.
+  // 2. Sound blocked until a gesture (simulated, as headless Chrome allows autoplay): the page
+  //    waits at the start, and the first click starts the drawing and the jing together.
   {
-    const { browser, page, errors } = await open(['--autoplay-policy=document-user-activation-required'], { width: 320, height: 200 });
-    results.blocked = { running: await page.evaluate(() => rhythmic.audio.running) };
-    if (!results.blocked.running) {
-      const before = await page.evaluate(() => rhythmic.clock.epoch);
-      await page.waitForTimeout(1500); await page.mouse.click(160, 100);
-      await page.waitForFunction(b => rhythmic.audio.running && rhythmic.clock.epoch > b, before);
-      results.blocked.afterClick = await strike(page);
-      assert.ok(results.blocked.afterClick && Math.abs(results.blocked.afterClick.off) < .001);
-    }
+    const block = () => { const Real = window.AudioContext; let allowed = false; addEventListener('pointerdown', () => { allowed = true; }, true);
+      window.AudioContext = class extends Real { constructor(o) { super(o); super.suspend(); } get state() { return allowed ? super.state : 'suspended'; } resume() { return allowed ? super.resume() : new Promise(() => {}); } }; };
+    const { browser, page, errors } = await open([], { width: 320, height: 200 }, block);
+    await page.waitForTimeout(1500);
+    results.blocked = { running: await page.evaluate(() => rhythmic.audio.running), waiting: await page.evaluate(() => rhythmic.clock.epoch === Infinity), strikesBefore: await page.evaluate(() => rhythmic.audio.strikes.length) };
+    assert.deepEqual([results.blocked.running, results.blocked.waiting, results.blocked.strikesBefore], [false, true, 0], 'no silent drawing before sound is allowed');
+    await page.mouse.click(160, 100);
+    await page.waitForFunction(() => rhythmic.audio.running && Number.isFinite(rhythmic.clock.epoch));
+    results.blocked.afterClick = await strike(page);
+    assert.ok(results.blocked.afterClick && Math.abs(results.blocked.afterClick.off) < .001, 'first jing = start of the drawing');
     assert.deepEqual(errors, []); await browser.close();
   }
   // 3. The picture.
   {
-    const { browser, page, errors } = await open([], { width: 1280, height: 800 });
+    const { browser, page, errors } = await open(['--autoplay-policy=no-user-gesture-required'], { width: 1280, height: 800 });
+    await page.waitForFunction(() => Number.isFinite(rhythmic.clock.epoch));
     // Curves render at most 960 x 540 (here 864 x 540 for a 1280 x 800 window).
     results.render = await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height]); assert.deepEqual(results.render, [864, 540]);
     results.centre = await page.evaluate(() => { const v = rhythmic.view; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const w of rhythmic.views) for (const k of w.g.path) { const p = v.project(v.world(k.p, w)); x0 = Math.min(x0, p.p[0]); x1 = Math.max(x1, p.p[0]); y0 = Math.min(y0, p.p[1]); y1 = Math.max(y1, p.p[1]); } return { cx: +((x0 + x1) / 2 / v.width).toFixed(3), cy: +((y0 + y1) / 2 / v.height).toFixed(3) }; });
@@ -62,14 +66,15 @@ try {
     for (const [name, t] of [['0.6s', .6], ['2.0s', 2], ['3.0s', 3], ['3.95s', 3.95], ['loop-5.5s', 5.5]]) { await show(page, t); await page.screenshot({ path: `test-results/litelite-${name}.png`, omitBackground: true }); }
     results.transparent = alpha('test-results/litelite-2.0s.png');
     assert.equal(results.transparent[0], 0, 'page corner is transparent'); assert.ok(results.transparent[1] > .002, 'curves are drawn');
-    // Random colours glide linearly to the next set across three cycles: no steps.
-    results.colors = await page.evaluate(async () => { const at = async c => { rhythmic.freeze(rhythmic.clock.epoch + c * rhythmic.clock.duration); const f = rhythmic.frame; while (rhythmic.frame < f + 1) await new Promise(r => requestAnimationFrame(r)); return rhythmic.state.curveColors.map(x => [...x]); }; return { c0: await at(0), c15: await at(1.5), c3m: await at(2.999), c3: await at(3), c3p: await at(3.001), c6: await at(6) }; });
-    { const d = (a, b) => Math.max(...a.flatMap((x, i) => x.map((v, j) => Math.abs(v - b[i][j])))); const { c0, c15, c3m, c3, c3p, c6 } = results.colors;
-      results.colorCheck = { change0to3: +d(c0, c3).toFixed(3), change3to6: +d(c3, c6).toFixed(3), jumpAt3: +Math.max(d(c3m, c3), d(c3, c3p)).toFixed(5), midpointError: +d(c15, c0.map((x, i) => x.map((v, j) => (v + c3[i][j]) / 2))).toFixed(5) };
-      assert.ok(results.colorCheck.change0to3 > .05 && results.colorCheck.change3to6 > .05, 'a new random colour every three cycles');
-      assert.ok(results.colorCheck.jumpAt3 < .005, 'no step'); assert.ok(results.colorCheck.midpointError < 1e-6, 'linear'); }
+    // Random colours: hold 3 cycles, glide linearly to the next colour over 3 cycles, hold, …
+    results.colors = await page.evaluate(async () => { const at = async c => { rhythmic.freeze(rhythmic.clock.epoch + c * rhythmic.clock.duration); const f = rhythmic.frame; while (rhythmic.frame < f + 1) await new Promise(r => requestAnimationFrame(r)); return rhythmic.state.curveColors.map(x => [...x]); }; const o = {}; for (const c of [0, 1.5, 2.999, 3, 4.5, 5.999, 6, 7.5, 8.999, 9, 10.5, 12]) o[c] = await at(c); return o; });
+    { const C = results.colors, d = (a, b) => Math.max(...a.flatMap((x, i) => x.map((v, j) => Math.abs(v - b[i][j])))), mid = (a, b) => a.map((x, i) => x.map((v, j) => (v + b[i][j]) / 2));
+      results.colorCheck = { hold0: d(C[0], C[3]), changed: +d(C[0], C[6]).toFixed(3), glideMid: d(C['4.5'], mid(C[0], C[6])), jumpAt6: +d(C['5.999'], C[6]).toFixed(5), hold1: d(C[6], C[9]), nextMid: d(C['10.5'], mid(C[9], C[12])), changedAgain: +d(C[9], C[12]).toFixed(3) };
+      const k = results.colorCheck; assert.ok(k.hold0 < 1e-9 && d(C[0], C['1.5']) < 1e-9 && d(C[0], C['2.999']) < 1e-9, 'held for 3 cycles');
+      assert.ok(k.changed > .05 && k.glideMid < 1e-6 && k.jumpAt6 < .005, 'linear glide over the next 3 cycles'); assert.ok(k.hold1 < 1e-9 && d(C[6], C['7.5']) < 1e-9, 'held again'); assert.ok(k.nextMid < 1e-6 && k.changedAgain > .05, 'then the next colour'); }
     await show(page, 2); await page.screenshot({ path: 'test-results/litelite-colours-cycle0.png', omitBackground: true });
-    await show(page, 3 * 4 + 2); await page.screenshot({ path: 'test-results/litelite-colours-cycle3.png', omitBackground: true });
+    await show(page, 4.5 * 4 + 2); await page.screenshot({ path: 'test-results/litelite-colours-glide.png', omitBackground: true });
+    await show(page, 6 * 4 + 2); await page.screenshot({ path: 'test-results/litelite-colours-cycle6.png', omitBackground: true });
     // Tumbling: dragging turns the 3D view; beams are not rebuilt, only re-stroked.
     await show(page, 3);
     const before = await page.evaluate(() => ({ builds: rhythmic.view.totalBuilds, cam: rhythmic.view.camera.position.toArray() }));

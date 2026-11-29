@@ -1,7 +1,7 @@
 // v12-litelite: the jing strikes when the drawing starts, i.e. each time the ripple is born
 // (clock.epoch + k * duration), as in v12-lite. No controls: volume 1, jing always on.
 // A long frame can delay the scheduling timer, so look further ahead and still play a
-// strike found a little late, skipping its first moments so its tail stays in time.
+// strike found a little late — from its beginning.
 const lookahead = .35, late = .15, tolerance = .03;
 
 export class AudioEngine {
@@ -77,16 +77,17 @@ export class AudioEngine {
       source.buffer = this.buffer;
       source.connect(gain);
       gain.connect(this.gain);
-      const target = e.at - this.offset, when = Math.max(this.ctx.currentTime, target), skip = when - target;
-      const duration = Math.min(this.buffer.duration, e.length) - skip;
-      if (duration <= .01) continue;
+      // Always play the jing from its very beginning, never from the middle: a strike found late
+      // (a slow frame) starts at once, whole, rather than skipping its attack.
+      const target = e.at - this.offset, when = Math.max(this.ctx.currentTime, target);
+      const duration = Math.min(this.buffer.duration, e.length);
       gain.gain.setValueAtTime(1, when);
       // A long jing fades over the last 5 ms so it never overlaps the next strike.
       if (this.buffer.duration > e.length) {
         gain.gain.setValueAtTime(1, when + Math.max(0, duration - .005));
         gain.gain.linearRampToValueAtTime(0, when + duration);
       }
-      source.start(when, skip);
+      source.start(when, 0);
       source.stop(when + duration);
       this.scheduled.push({ at: e.at, source });
       this.strikes.push(e.at); if (this.strikes.length > 32) this.strikes.shift();
