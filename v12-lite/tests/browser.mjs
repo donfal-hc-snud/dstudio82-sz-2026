@@ -1,39 +1,100 @@
-import assert from 'node:assert/strict';import {mkdir,writeFile} from 'node:fs/promises';import os from 'node:os';import {pathToFileURL} from 'node:url';
-const {chromium}=await import('playwright').catch(()=>import(pathToFileURL(process.env.PLAYWRIGHT_MODULE||`${os.homedir()}/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs`)));
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-webgl','--ignore-gpu-blocklist']}),errors=[],warnings=[];const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1,acceptDownloads:true});page.setDefaultTimeout(180000);await mkdir('test-results',{recursive:true});page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());else if(m.type()==='warning')warnings.push(m.text());});const results={};
-const base=process.env.TEST_URL||'http://127.0.0.1:5173';
-// Seed the shared gallery as other visitors would (40/4 chosen last).
-const seed=meter=>fetch(new URL('/api/traces',base),{method:'POST',headers:{'Content-Type':'application/json',Origin:new URL(base).origin},body:JSON.stringify({id:crypto.randomUUID(),settings:{meter,rhythm:'',startRight:true}})}).then(r=>{if(!r.ok)throw Error('seed '+r.status);});
-try{
- for(const meter of [6,9,6,2])await seed(meter);
- // First visit: the very first frame already shows the shared history, on the last meter.
- await page.goto(base);await page.waitForFunction(()=>window.rhythmic?.frame>=1);results.firstFrame=await page.evaluate(()=>{const d=rhythmic.shared.display(rhythmic.now());return{gallery:d!==rhythmic.loop&&!d.empty,figures:d.figures.length+1,frontMeter:d.active.settings.meter,loopMeter:rhythmic.loop.active.settings.meter,dial:document.getElementById('selected-meter').textContent};});assert.equal(results.firstFrame.gallery,true);assert.equal(results.firstFrame.loopMeter,2);assert.equal(results.firstFrame.frontMeter,2);
- await seed(6);await page.reload();await page.waitForFunction(()=>window.rhythmic?.frame>30);assert.equal(await page.evaluate(()=>rhythmic.loop.active.settings.meter),6);assert.equal(await page.locator('#error').isVisible(),false);
- results.startup=await page.evaluate(()=>({total:rhythmic.loop.active.total,curves:rhythmic.loop.active.curves.length,render:[rhythmic.view.width,rhythmic.view.height],msaa:rhythmic.view.samples,state:{...rhythmic.state}}));assert.equal(results.startup.total,12);
- // v12 defaults and removed controls.
- const st=results.startup.state;assert.deepEqual([st.brightness,st.opacity,st.spread,st.softness,st.resolution,st.py,st.pz,st.ortho],[.3,.05,280,1,.1,-5,.8,false]);for(const name of ['spectrum spread','spectrum softness','spectrum resolution','P.y','P.z'])assert.equal(await page.getByRole('slider',{name}).count(),0,name+' slider should be removed');assert.deepEqual(await page.locator('#light-controls input[type=range], #position-controls input[type=range]').evaluateAll(x=>x.map(i=>i.getAttribute('aria-label'))),['white brightness','spectrum opacity','P.x']);assert.equal((await page.locator('.help p').first().textContent()).includes('Dial turn'),false);assert.equal(await page.locator('#clear-history').textContent(),'Hide depth history');for(const id of ['curve-mode','layout','emission','light-color','version-select','fullscreen','palette','history-toggle','camera-mode','orthographic-export','perspective-export','glb-export','apng-export'])assert.equal(await page.locator('#'+id).count(),0,id+' should be removed');assert.equal(await page.locator('#version-label').textContent(),'v12-lite');assert.equal(await page.locator('canvas#labels').count(),0);assert.ok(await page.locator('#meter-labels .meter-label:not([hidden])').count()>=1,'meter labels are HTML text');assert.deepEqual(results.startup.render,[1440,1000],'render follows the window');assert.equal(await page.getByRole('slider',{name:'degree (ARC gap)'}).count(),0);
- // Meter menu and arrows follow 40/4 -> 40/2 -> 24/3 ...
- assert.deepEqual(await page.locator('#meter-select option').allTextContents().then(x=>x.map(t=>t.split(' ')[0])),['40/4','40/2','24/3','24/2','20/2','16/4','12/3','8/4','6/3','4/4']);
- await page.locator('#rhythm').fill('5 3 4');await page.locator('#rhythm').press('Enter');assert.equal(await page.evaluate(()=>!!rhythmic.loop.pending),true);await page.waitForFunction(()=>rhythmic.loop.active.settings.rhythm==='5 3 4',{timeout:10000});assert.equal(await page.evaluate(()=>rhythmic.loop.history.length),1);
- await page.locator('#rhythm').fill('0 1');await page.locator('#rhythm').press('Enter');assert.match(await page.locator('#input-status').textContent(),/positive/);assert.equal(await page.evaluate(()=>rhythmic.loop.active.settings.rhythm),'5 3 4');
- await page.locator('#rhythm').fill('');await page.locator('#stage').click({position:{x:700,y:850}});await page.keyboard.press('Space');assert.equal(await page.evaluate(()=>rhythmic.loop.taps.recording),true);await page.evaluate(()=>rhythmic.loop.taps.cancel());
- const count=await page.evaluate(()=>rhythmic.loop.history.length);await page.locator('#clear-history').click();assert.equal(await page.evaluate(()=>rhythmic.state.history),false);assert.equal(await page.locator('#clear-history').textContent(),'Show depth history');assert.equal(await page.evaluate(()=>rhythmic.loop.history.length),count);await page.locator('#clear-history').click();assert.equal(await page.evaluate(()=>rhythmic.state.history),true);
- assert.equal(await page.evaluate(()=>!!rhythmic.view.camera.isPerspectiveCamera),true);
- await page.locator('#random-toggle').click();await page.locator('#camera-reset').click();
- for(const background of ['white','black']){if(await page.evaluate(()=>rhythmic.state.invert)!==(background==='white'))await page.locator('#invert').click();for(const brightness of [0,.2,.5,1]){await page.getByRole('spinbutton',{name:'white brightness value',exact:true}).fill(String(brightness));await page.getByRole('spinbutton',{name:'white brightness value',exact:true}).press('Tab');await page.waitForTimeout(150);await page.screenshot({path:`test-results/${background}-${brightness}.png`});}}
-
- await page.locator('#audio-start').click();await page.waitForFunction(()=>!!rhythmic.audio.buffer&&rhythmic.audio.ctx.state==='running',{timeout:20000});results.audio=await page.evaluate(async()=>{for(let i=0;i<300;i++){const t=rhythmic.now(),s=rhythmic.audio.scheduled.find(s=>s.at>t);if(s){const d=rhythmic.shared.display(t),k=(s.at-d.epoch)/d.duration,off=Math.abs(k-Math.round(k))*d.duration;return{state:rhythmic.audio.ctx.state,offRipple:+off.toFixed(4),onRipple:off<.03,janggu:!!document.getElementById('rhythm-audio')};}await new Promise(r=>setTimeout(r,20));}return{onRipple:false,reason:'no strike scheduled'};});assert.equal(results.audio.onRipple,true);assert.equal(results.audio.janggu,false);
-
- // RANDOM colours: switching on again draws a new palette.
- if(await page.evaluate(()=>rhythmic.state.random))await page.locator('#random-toggle').click();
- const seeds=[];for(let i=0;i<2;i++){await page.locator('#random-toggle').click();seeds.push(await page.evaluate(()=>[rhythmic.state.random,rhythmic.state.colorSeed]));await page.locator('#random-toggle').click();}assert.equal(seeds[0][0],true);assert.notEqual(seeds[0][1],seeds[1][1]);
- // All clear: every screen (this one and a second visitor) starts empty; drawing resumes on the next rhythm.
- const other=await browser.newPage({viewport:{width:800,height:500}});await other.goto(base);await other.waitForFunction(()=>window.rhythmic?.frame>5);await other.locator('#invert').click();assert.equal(await other.evaluate(()=>rhythmic.state.invert),false);
- await page.locator('#all-clear').click();await page.waitForFunction(()=>rhythmic.shared.gallery.figures.length===0&&rhythmic.shared.display(rhythmic.now()).empty===true,{timeout:10000});await page.waitForTimeout(300);await page.screenshot({path:'test-results/all-clear.png'});const shot=(await page.screenshot({clip:{x:300,y:40,width:820,height:700}})).toString('base64');results.allClearPixels=await page.evaluate(async b64=>{const img=new Image();img.src='data:image/png;base64,'+b64;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,c.width,c.height).data;let dark=0;for(let i=0;i<d.length;i+=4)if(d[i]<230||d[i+1]<230||d[i+2]<230)dark++;return dark;},shot);assert.equal(results.allClearPixels,0);
- await other.waitForFunction(()=>rhythmic.shared.display(rhythmic.now()).empty===true,{timeout:15000});results.allClear={stopped:await page.evaluate(()=>rhythmic.stopped),otherStopped:await other.evaluate(()=>rhythmic.stopped),white:await page.evaluate(()=>rhythmic.state.invert),otherWhite:await other.evaluate(()=>rhythmic.state.invert)};assert.deepEqual(results.allClear,{stopped:false,otherStopped:false,white:true,otherWhite:true});await other.close();
- await page.locator('#rhythm').fill('4 4 4');await page.locator('#rhythm').press('Enter');await page.waitForFunction(()=>{const d=rhythmic.shared.display(rhythmic.now());return !d.empty&&d.active.settings.rhythm==='4 4 4';},{timeout:15000});
- results.cache=await page.evaluate(()=>({builds:rhythmic.view.totalBuilds,frames:rhythmic.frame,stopped:rhythmic.stopped}));
- await page.setViewportSize({width:390,height:844});await page.waitForTimeout(400);if(await page.locator('#controls').isVisible())await page.locator('#ui-toggle').click();await page.screenshot({path:'test-results/mobile.png'});assert.equal(await page.evaluate(()=>rhythmic.stopped),false);results.mobile=await page.evaluate(()=>({w:rhythmic.view.width,h:rhythmic.view.height}));
- await page.setViewportSize({width:2560,height:1440});await page.waitForTimeout(200);assert.ok(await page.evaluate(()=>rhythmic.view.width<=1920&&rhythmic.view.height<=1080));await page.setViewportSize({width:960,height:540});await page.waitForTimeout(400);assert.deepEqual(await page.evaluate(()=>[rhythmic.view.width,rhythmic.view.height]),[960,540]);await page.setViewportSize({width:1600,height:900});await page.waitForTimeout(400);assert.deepEqual(await page.evaluate(()=>[rhythmic.view.width,rhythmic.view.height]),[1600,900]);if(await page.locator('#ui-toggle').getAttribute('aria-expanded')==='false')await page.locator('#ui-toggle').click();const [popup]=await Promise.all([page.waitForEvent('popup'),page.locator('#start-window').click()]);results.startWindow=popup.url();assert.match(results.startWindow,/[?&]window=960x540/);await popup.close();
- assert.deepEqual(errors,[]);results.errors=errors;results.warnings=warnings;await writeFile('test-results/browser.json',JSON.stringify(results,null,2));console.log('PASS browser: shared history on first frame, last meter, v12-lite defaults and fixed parameters, removed menus and exports, single history control, perspective only, meter order, input boundaries, taps, 8 brightness/background cases, hide, colors,jing on ripple births,RANDOM reseed,All clear on two screens (clean background),HTML meter labels,960 x 540 start window then resolution follows the window,mobile,1920x1080 cap');console.log(JSON.stringify(results));
-}finally{await browser.close();}
+// Browser check: no interface but the 12/3 label, seven curves drawn together and centred on a
+// transparent page, tumbling, colour every three cycles, jing at the start of the drawing.
+import assert from 'node:assert/strict'; import { mkdir } from 'node:fs/promises'; import { execFileSync } from 'node:child_process'; import os from 'node:os'; import { pathToFileURL } from 'node:url';
+const { chromium } = await import('playwright').catch(() => import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || `${os.homedir()}/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs`)));
+const base = process.env.TEST_URL || 'http://127.0.0.1:5174';
+await mkdir('test-results', { recursive: true });
+const results = {};
+async function open(args, viewport = { width: 1280, height: 800 }, init = null) {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-webgl', '--ignore-gpu-blocklist', ...args] });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 }), errors = [];
+  page.setDefaultTimeout(120000);
+  if (init) await page.addInitScript(init);
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(base); await page.waitForFunction(() => window.rhythmic?.frame >= 5);
+  return { browser, page, errors };
+}
+// The first strike played after the drawing (re)started, relative to the start of the drawing.
+const strike = page => page.evaluate(async () => { for (let i = 0; i < 200; i++) { const e = rhythmic.clock.epoch, at = rhythmic.audio.strikes.find(t => t >= e - .2); if (at !== undefined) return { at, epoch: e, off: +(at - e).toFixed(4) }; await new Promise(r => setTimeout(r, 20)); } return null; });
+// Draw a fixed moment of the animation (seconds after the start) and wait until it is on screen.
+const show = async (page, t) => { const f = await page.evaluate(t => { rhythmic.freeze(rhythmic.clock.epoch + t); return rhythmic.frame; }, t); await page.waitForFunction(f => rhythmic.frame >= f + 2, f); };
+// Alpha statistics of a transparent screenshot: [corner alpha, share of pixels with ink].
+const alpha = file => JSON.parse(execFileSync('python3', ['-c', `from PIL import Image;im=Image.open('${file}').convert('RGBA');a=im.getchannel('A');w,h=im.size;d=list(a.getdata());print([a.getpixel((2,2)),sum(1 for x in d if x>8)/len(d)])`]).toString());
+try {
+  // 1. Autoplay allowed (exhibition PC flag): the jing and the drawing start together.
+  {
+    // Software (CPU) WebGL in CI renders a full window at ~0.5 fps, which starves the audio
+    // timer; timing is checked in a small window, the picture in a large one (section 3).
+    const { browser, page, errors } = await open(['--autoplay-policy=no-user-gesture-required'], { width: 320, height: 200 });
+    results.ui = await page.evaluate(() => ({ controls: document.querySelectorAll('button,input,select,a,textarea').length, top: [...document.body.children].filter(e => e.tagName !== 'SCRIPT' && !e.hidden).map(e => e.tagName + '#' + e.id), label: document.querySelector('#meter-label .n').textContent + '/' + document.querySelector('#meter-label .d').textContent, background: getComputedStyle(document.body).backgroundColor, state: rhythmic.state, rhythms: rhythmic.rhythms, points: rhythmic.views.map(v => v.g.path.length), warmupMs: Math.round(rhythmic.warmup) }));
+    assert.equal(results.ui.controls, 0); assert.deepEqual(results.ui.top, ['CANVAS#stage', 'DIV#meter-label']); assert.equal(results.ui.label, '12/3');
+    assert.equal(results.ui.background, 'rgba(0, 0, 0, 0)'); assert.ok(results.ui.points.every(n => n <= 160));
+    results.autoplay = { running: await page.evaluate(() => rhythmic.audio.running), first: await strike(page) };
+    assert.equal(results.autoplay.running, true); assert.ok(results.autoplay.first && Math.abs(results.autoplay.first.off) < .001, 'jing on the drawing start');
+    results.loopStrike = await page.evaluate(async () => { const d = rhythmic.clock.duration; for (let i = 0; i < 300; i++) { const t = performance.now() / 1000, s = rhythmic.audio.scheduled.find(s => s.at > t); if (s) { const k = (s.at - rhythmic.clock.epoch) / d; return +Math.abs(k - Math.round(k)).toFixed(5); } await new Promise(r => setTimeout(r, 20)); } return null; });
+    assert.ok(results.loopStrike !== null && results.loopStrike < .01);
+    assert.deepEqual(errors, []); await browser.close();
+  }
+  // 2. Sound blocked until a gesture (simulated, as headless Chrome allows autoplay): the drawing
+  //    still starts at once, with no click; the jing joins on a ripple after the first drag.
+  {
+    const block = () => { const Real = window.AudioContext; let allowed = false; addEventListener('pointerdown', () => { allowed = true; }, true);
+      window.AudioContext = class extends Real { constructor(o) { super(o); super.suspend(); } get state() { return allowed ? super.state : 'suspended'; } resume() { return allowed ? super.resume() : new Promise(() => {}); } }; };
+    const { browser, page, errors } = await open([], { width: 320, height: 200 }, block);
+    await page.waitForTimeout(1500);
+    results.blocked = await page.evaluate(() => ({ running: rhythmic.audio.running, drawing: Number.isFinite(rhythmic.clock.epoch) && performance.now() / 1000 > rhythmic.clock.epoch, strikes: rhythmic.audio.strikes.length }));
+    assert.deepEqual([results.blocked.running, results.blocked.drawing, results.blocked.strikes], [false, true, 0], 'plays at once without a click');
+    await page.mouse.move(160, 100); await page.mouse.down(); await page.mouse.move(200, 90, { steps: 3 }); await page.mouse.up();
+    await page.waitForFunction(() => rhythmic.audio.running);
+    results.blocked.afterDrag = await page.evaluate(async () => { for (let i = 0; i < 400; i++) { const at = rhythmic.audio.strikes[0]; if (at !== undefined) { const k = (at - rhythmic.clock.epoch) / rhythmic.clock.duration; return +Math.abs(k - Math.round(k)).toFixed(5); } await new Promise(r => setTimeout(r, 20)); } return null; });
+    assert.ok(results.blocked.afterDrag !== null && results.blocked.afterDrag < .01, 'jing joins on a ripple');
+    assert.deepEqual(errors, []); await browser.close();
+  }
+  // 3. The picture.
+  {
+    const { browser, page, errors } = await open(['--autoplay-policy=no-user-gesture-required'], { width: 1280, height: 800 });
+    await page.waitForFunction(() => Number.isFinite(rhythmic.clock.epoch));
+    // Curves render at most 960 x 540 (here 864 x 540 for a 1280 x 800 window).
+    results.render = await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height]); assert.deepEqual(results.render, [864, 540]);
+    results.centre = await page.evaluate(() => { const v = rhythmic.view; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const w of rhythmic.views) for (const k of w.g.path) { const p = v.project(v.world(k.p, w)); x0 = Math.min(x0, p.p[0]); x1 = Math.max(x1, p.p[0]); y0 = Math.min(y0, p.p[1]); y1 = Math.max(y1, p.p[1]); } return { cx: +((x0 + x1) / 2 / v.width).toFixed(3), cy: +((y0 + y1) / 2 / v.height).toFixed(3) }; });
+    assert.ok(Math.abs(results.centre.cx - .5) < .03 && Math.abs(results.centre.cy - .5) < .03, 'figure centred');
+    // Label above the start of the front curve, near the top of the figure.
+    results.label = await page.evaluate(() => { const r = document.querySelector('#meter-label .stack').getBoundingClientRect(), v = rhythmic.view, p = v.project(v.world([0, 0, 0], rhythmic.views[0])); return { bottom: Math.round(r.bottom), top: Math.round(r.top), start: Math.round(p.p[1] * innerHeight / v.height), cx: Math.round((r.left + r.right) / 2), sx: Math.round(p.p[0] * innerWidth / v.width) }; });
+    assert.ok(results.label.bottom <= results.label.start && Math.abs(results.label.cx - results.label.sx) <= 2);
+    results.labelCrisp = await page.evaluate(() => /^translate\(-?\d+px, ?-?\d+px\)$/.test(document.getElementById('meter-label').style.transform) && !document.querySelector('canvas#labels')); assert.equal(results.labelCrisp, true, 'label: HTML vector text at whole pixels');
+    // Drawn together top to bottom; the jing circle fades from halfway and is gone at the end.
+    for (const [name, t] of [['0.6s', .6], ['2.0s', 2], ['3.0s', 3], ['3.95s', 3.95], ['loop-5.5s', 5.5]]) { await show(page, t); await page.screenshot({ path: `test-results/lite-${name}.png`, omitBackground: true }); }
+    results.transparent = alpha('test-results/lite-2.0s.png');
+    assert.equal(results.transparent[0], 0, 'page corner is transparent'); assert.ok(results.transparent[1] > .002, 'curves are drawn');
+    // Random colours: hold 3 cycles, glide linearly to the next colour over 3 cycles, hold, …
+    results.colors = await page.evaluate(async () => { const at = async c => { rhythmic.freeze(rhythmic.clock.epoch + c * rhythmic.clock.duration); const f = rhythmic.frame; while (rhythmic.frame < f + 1) await new Promise(r => requestAnimationFrame(r)); return rhythmic.state.curveColors.map(x => [...x]); }; const o = {}; for (const c of [0, 1.5, 2.999, 3, 4.5, 5.999, 6, 7.5, 8.999, 9, 10.5, 12]) o[c] = await at(c); return o; });
+    { const C = results.colors, d = (a, b) => Math.max(...a.flatMap((x, i) => x.map((v, j) => Math.abs(v - b[i][j])))), mid = (a, b) => a.map((x, i) => x.map((v, j) => (v + b[i][j]) / 2));
+      results.colorCheck = { hold0: d(C[0], C[3]), changed: +d(C[0], C[6]).toFixed(3), glideMid: d(C['4.5'], mid(C[0], C[6])), jumpAt6: +d(C['5.999'], C[6]).toFixed(5), hold1: d(C[6], C[9]), nextMid: d(C['10.5'], mid(C[9], C[12])), changedAgain: +d(C[9], C[12]).toFixed(3) };
+      const k = results.colorCheck; assert.ok(k.hold0 < 1e-9 && d(C[0], C['1.5']) < 1e-9 && d(C[0], C['2.999']) < 1e-9, 'held for 3 cycles');
+      assert.ok(k.changed > .05 && k.glideMid < 1e-6 && k.jumpAt6 < .005, 'linear glide over the next 3 cycles'); assert.ok(k.hold1 < 1e-9 && d(C[6], C['7.5']) < 1e-9, 'held again'); assert.ok(k.nextMid < 1e-6 && k.changedAgain > .05, 'then the next colour'); }
+    await show(page, 2); await page.screenshot({ path: 'test-results/lite-colours-cycle0.png', omitBackground: true });
+    await show(page, 4.5 * 4 + 2); await page.screenshot({ path: 'test-results/lite-colours-glide.png', omitBackground: true });
+    await show(page, 6 * 4 + 2); await page.screenshot({ path: 'test-results/lite-colours-cycle6.png', omitBackground: true });
+    // Tumbling: dragging turns the 3D view; beams are not rebuilt, only re-stroked.
+    await show(page, 3);
+    const before = await page.evaluate(() => ({ builds: rhythmic.view.totalBuilds, cam: rhythmic.view.camera.position.toArray() }));
+    await page.mouse.move(640, 400); await page.mouse.down(); await page.mouse.move(820, 330, { steps: 6 }); await page.mouse.up();
+    await page.waitForFunction(f => rhythmic.frame >= f + 2, await page.evaluate(() => rhythmic.frame));
+    results.tumble = await page.evaluate(b => ({ moved: rhythmic.view.camera.position.toArray().some((v, i) => Math.abs(v - b.cam[i]) > 1), rebuilt: rhythmic.view.totalBuilds - b.builds }), before);
+    assert.equal(results.tumble.moved, true); assert.equal(results.tumble.rebuilt, 0);
+    await page.screenshot({ path: 'test-results/lite-tumbled.png', omitBackground: true });
+    // Tumbling is the only interaction: no wheel zoom, no double-click or key reset.
+    const cam = await page.evaluate(() => rhythmic.view.camera.position.toArray());
+    await page.mouse.move(640, 400); await page.mouse.wheel(0, -600); await page.mouse.dblclick(640, 400); await page.keyboard.press('KeyR');
+    await page.waitForFunction(f => rhythmic.frame >= f + 2, await page.evaluate(() => rhythmic.frame));
+    results.onlyTumble = await page.evaluate(c => rhythmic.view.camera.position.toArray().every((v, i) => Math.abs(v - c[i]) < 1e-6) && !rhythmic.view.controls.enableZoom && !rhythmic.view.controls.enablePan, cam);
+    assert.equal(results.onlyTumble, true);
+    // Resize: the render resolution follows the window, up to 960 x 540.
+    await page.setViewportSize({ width: 640, height: 360 }); await show(page, 2);
+    results.resized = [await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height])]; await page.setViewportSize({ width: 1920, height: 1080 }); await show(page, 2);
+    results.resized.push(await page.evaluate(() => [rhythmic.view.width, rhythmic.view.height])); assert.deepEqual(results.resized, [[640, 360], [960, 540]]);
+    await page.screenshot({ path: 'test-results/lite-1920x1080.png', omitBackground: true });
+    assert.deepEqual(errors, []); await browser.close();
+  }
+  console.log(JSON.stringify(results, null, 1));
+} catch (e) { console.log(JSON.stringify(results, null, 1)); throw e; }

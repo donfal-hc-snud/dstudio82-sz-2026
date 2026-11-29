@@ -1,20 +1,41 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Loop,TapRecorder,meters,meterOrder,generate,curveAt,visibleIntervals,gapPhase,layoutPoint,layerViews,curveColor,rippleOpacity} from '../src/model.js';
-const close=(a,b,epsilon=1e-8)=>assert.ok(Math.abs(a-b)<epsilon,`${a} != ${b}`);
-test('meters: stored indexes unchanged, v12 display order, flat curves only',()=>{assert.deepEqual(meters.map(m=>m.label),['40/2','24/2','40/4','20/2','24/3','16/4','12/3','8/4','6/3','4/4']);assert.deepEqual(meterOrder.map(i=>meters[i].label),['40/4','40/2','24/3','24/2','20/2','16/4','12/3','8/4','6/3','4/4']);for(let meter=0;meter<10;meter++){const g=generate({meter,helix:true});assert.equal(g.settings.helix,undefined);close(g.duration,meters[meter].total/3);assert.equal(g.values.reduce((a,b)=>a+b),meters[meter].total);assert.equal(g.path.length,g.curves.length*128+1);for(let i=1;i<g.curves.length;i++)assert.deepEqual(g.curves[i-1].samples.at(-1).p,g.curves[i].samples[0].p);assert.deepEqual(g.path[0].p,[0,0,0]);assert.ok(g.path.every(k=>k.p[2]===0));}const l=new Loop(0,()=>1,2);assert.equal(meters[l.active.settings.meter].label,'40/4');assert.equal(l.taps.target,40);l.stepMeter(1,0);assert.equal(meters[l.pendingMeter.index].label,'40/2');l.stepMeter(-2,0);assert.equal(meters[l.pendingMeter.index].label,'4/4');});
-test('pending rhythm, error preservation, strict boundary and dropped frame',()=>{const l=new Loop(100,()=>1);const revision=l.revision;assert.ok(l.submit({...l.active.settings,rhythm:'5 3 4'},101));assert.equal(l.pending.time,104);assert.equal(l.revision,revision);const pending=l.pending;assert.equal(l.submit({...l.active.settings,rhythm:'0 -1'},102),false);assert.equal(l.pending,pending);l.update(107);assert.equal(l.active.values.join(' '),'5 3 4');assert.equal(l.history.length,1);close(l.epoch,100);l.submit({...l.active.settings,rhythm:''},108);assert.equal(l.pending.time,112);l.update(200);assert.equal(l.history.length,2);});
-test('tap record count, auto6, last1, simultaneous and dropped frame',()=>{let t=new TapRecorder(12);t.press(0);assert.equal(t.count(4/3),5);t.press(4/3);t.press(2);t.advance(3);assert.equal(t.sum,12);assert.deepEqual(t.values,[5,3,4]);t=new TapRecorder(12);t.press(0);t.advance(5/3);assert.deepEqual(t.values,[6]);t.press(5/3);assert.deepEqual(t.values,[6]);t.advance(100);assert.equal(t.sum,12);assert.ok(t.values.every(v=>v>=1&&v<=6));t=new TapRecorder(4);t.press(0);t.press(2/3);assert.deepEqual(t.values,[3,1]);});
-test('tap reservation only commits strictly following completion boundary',()=>{const l=new Loop(0,()=>1);l.tap(0);l.update(10/3);assert.equal(l.pending.time,4);assert.equal(l.active.settings.rhythm,'');l.update(4);assert.equal(l.active.settings.rhythm,'6 6');assert.equal(l.history.length,1);});
-test('lite: meter figures, nested histories, maximum 5 x 5 = 25 and hide is nondestructive',()=>{const l=new Loop(0,()=>1);let time=0;for(let figure=0;figure<10;figure++){for(let h=0;h<10;h++){l.submit({...l.active.settings},time+.1);time=l.pending.time+.000001;l.update(time);}if(figure<9){l.selectMeter((l.active.settings.meter+1)%10,time+.1);time=l.pendingMeter.time+.000001;l.update(time);}}assert.equal(l.history.length,4);assert.equal(l.figures.length,4);const state={history:true,px:3,py:-5,pz:.8};assert.equal(layerViews(l,state,time+1).length,25);assert.equal(layerViews(l,{...state,history:false},time+1).length,5);assert.equal(l.history.length,4);l.clear(time+1);assert.equal(l.figures.length,0);assert.equal(l.history.length,0);assert.equal(l.active.settings.rhythm,'');});
-test('gap periodicity, no future geometry and freeze histories',()=>{const g=generate();assert.deepEqual(visibleIntervals(g,0,false),[]);assert.deepEqual(visibleIntervals(g,.5,false),[[0,.5]]);for(const phase of [.01,1,2,3.99]){const ranges=visibleIntervals(g,phase,true);assert.ok(ranges.every(([a,b])=>a>=0&&b<=4&&b>a));close(ranges.reduce((sum,[a,b])=>sum+b-a,0),3.9);}assert.equal(rippleOpacity(4,4),0);});
-test('SHIFT RIGHT layout, stable colors and per-curve arc interpolation',()=>{assert.deepEqual(layoutPoint([1,2,3],2,{px:3,py:-5}),[7,-3,3]);assert.deepEqual(curveColor(1,2),curveColor(1,2));assert.notDeepEqual(curveColor(1,2),curveColor(1,3));const g=generate();const p0=curveAt(g.curves[0],0).p,p1=curveAt(g.curves[0],1).p;close(p0[1]-p1[1],3);});
-test('all 10 native v11 flat geometry cases: coordinates, normals and reveal time',()=>{const cases=JSON.parse(readFileSync(new URL('./native-fixture.json',import.meta.url))).filter(c=>!c.helix);let count=0;for(const data of cases){const g=generate({meter:data.meter,startRight:true});assert.equal(g.path.length,data.points.length);for(let i=0;i<g.path.length;i++){const actual=[...g.path[i].p,...g.path[i].n,g.path[i].birth];for(let j=0;j<7;j++){close(actual[j],data.points[i][j],2e-8);count++;}}}assert.equal(cases.length,10);assert.ok(count>25000);});
-test('the jing follows ripple births of the displayed curve only',async()=>{const {AudioEngine}=await import('../src/audio.js');const l=new Loop(0,()=>1);let shown=l;const audio=new AudioEngine(()=>shown,()=>{});audio.armTime=.5;assert.equal(audio.plan(.6,3.99).length,0);let events=audio.plan(3.9,4.1);assert.deepEqual(events.map(e=>[e.at,e.length]),[[4,4]]);l.selectMeter(9,2);l.update(4);events=audio.plan(4.2,5.4);assert.deepEqual(events.map(e=>+e.at.toFixed(6)),[+(4+4/3).toFixed(6)]);shown={...l,epoch:10.25,active:{duration:2}};events=audio.plan(11,12.3);assert.deepEqual(events.map(e=>e.at),[12.25]);assert.equal(audio.plan(10.45,12.2).length,0);assert.deepEqual(audio.plan(12.35,12.4).map(e=>e.at),[12.25]);});
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generate, meters, rippleOpacity } from '../src/model.js';
+import { meter, rhythms, state, spacing, maxPoints, maxRender, colorHold, colorGlide } from '../src/config.js';
 
-test('RANDOM colours: seed 0 keeps the original colours, a new seed recolours every curve', () => {
-  const pairs = [[1, 2], [1, 3], [4, 9], [7, 7]];
-  for (const [f, r] of pairs) assert.deepEqual(curveColor(f, r, 0), curveColor(f, r));
-  const a = pairs.map(([f, r]) => curveColor(f, r, 12345)), b = pairs.map(([f, r]) => curveColor(f, r, 67890));
-  assert.ok(a.every((c, i) => JSON.stringify(c) !== JSON.stringify(curveColor(...pairs[i]))));
-  assert.ok(a.every((c, i) => JSON.stringify(c) !== JSON.stringify(b[i])));
-  assert.deepEqual(curveColor(1, 2, 12345), a[0]); // stable for a given seed
+const curves = rhythms.map((rhythm, i) => generate({ meter, rhythm, startRight: i % 2 === 1, spacing }));
+
+test('seven 12/3 rhythms', () => {
+  assert.equal(meters[meter].label, '12/3');
+  assert.deepEqual(rhythms, ['3 3 3 3', '4 4 4', '5 3 4', '2 6 4', '1 5 5 1', '3 3 2 2 2', '2 4 1 5']);
+  for (const g of curves) assert.equal(g.values.reduce((a, b) => a + b), 12);
+});
+
+test('starts alternate left, right, left …', () => {
+  curves.forEach((g, i) => {
+    const first = g.curves[0].samples.find(s => Math.abs(s.p[0]) > .1).p[0];
+    assert.equal(first > 0, i % 2 === 1, `curve ${i}`);
+  });
+});
+
+test('resampled like the Houdini curves: about 0.123 apart, at most 160 points', () => {
+  for (const g of curves) {
+    assert.ok(g.path.length <= maxPoints && g.path.length >= 150, `${g.path.length} points`);
+    const gaps = g.path.slice(1).map((k, i) => Math.hypot(...k.p.map((v, j) => v - g.path[i].p[j])));
+    assert.ok(Math.min(...gaps) > .118 && Math.max(...gaps) < .128);
+    assert.ok(g.path.every((k, n) => !n || k.p[1] <= g.path[n - 1].p[1] + 1e-9), 'top to bottom');
+  }
+});
+
+test('settings: v12-lite defaults, opacity two thirds, transparent, full random colour, 960 x 540', () => {
+  assert.deepEqual([state.brightness, state.spread, state.softness, state.resolution, state.pz], [.3, 280, 1, .1, .8]);
+  assert.ok(Math.abs(state.opacity - .05 * 2 / 3) < 1e-12);
+  assert.equal(state.tint, 1); assert.equal(state.colorScale, .667); assert.deepEqual([colorHold, colorGlide], [3, 3]); assert.equal(state.transparent, true); assert.deepEqual(maxRender, { width: 960, height: 540 });
+});
+
+test('jing circle: full until halfway, gone when the curves end', () => {
+  const d = 4;
+  assert.equal(rippleOpacity(0, d), 1); assert.equal(rippleOpacity(.49 * d, d), 1);
+  assert.ok(rippleOpacity(.75 * d, d) > .4 && rippleOpacity(.75 * d, d) < .6);
+  assert.ok(rippleOpacity(.999 * d, d) < 1e-4); assert.equal(rippleOpacity(d, d), 0);
 });
