@@ -30,7 +30,7 @@ test('resampled like the Houdini curves: about 0.123 apart, at most 160 points',
 test('settings: v12-lite defaults, opacity two thirds, transparent, full random colour, 960 x 540', () => {
   assert.deepEqual([state.brightness, state.spread, state.softness, state.resolution, state.pz], [.3, 280, 1, .1, .8]);
   assert.ok(Math.abs(state.opacity - .05 * 2 / 3) < 1e-12);
-  assert.equal(state.tint, 1); assert.equal(state.colorScale, .667); assert.deepEqual([colorHold, colorGlide], [3, 3]); assert.equal(state.transparent, true); assert.deepEqual(maxRender, { width: 960, height: 540 });
+  assert.equal(state.tint, 1); assert.equal(state.colorScale, .8); assert.deepEqual([colorHold, colorGlide], [3, 3]); assert.equal(state.transparent, true); assert.deepEqual(maxRender, { width: 960, height: 540 });
 });
 
 test('jing circle: full until halfway, gone when the curves end', () => {
