@@ -1,6 +1,6 @@
 import {setupOFControls,paintMeter} from './of-controls.js';
 import {SharedGallery,preloadGallery,lastMeter} from './shared.js';
-import * as T from 'three';import {Loop,meters,meterOrder,meterPosition,defaults,layerViews,clamp} from './model.js';import {View} from './renderer.js';import {makeSvg,downloadSvg} from './export.js';import {ApngEncoder} from './apng.js';import {AudioEngine} from './audio.js';
+import * as T from 'three';import {Loop,meters,meterOrder,meterPosition,defaults,layerViews,clamp} from './model.js';import {View} from './renderer.js';import {makeSvg,downloadSvg} from './export.js';import {ApngEncoder,colorToAlpha} from './apng.js';import {AudioEngine} from './audio.js';
 const $=id=>document.getElementById(id),now=()=>performance.now()/1000;
 // v12 defaults. Layout is SHIFT RIGHT, light is RAINBOW, spectrum is Area: Alternating.
 export const state={brightness:.5,opacity:.1,spread:250,softness:1,resolution:.1,px:3,py:-5,pz:5/3,history:true,random:false,colorSeed:0,invert:true,ortho:false};
@@ -28,14 +28,19 @@ function syncTap(){if(loop.taps.text()!==recordingText){recordingText=loop.taps.
 function toggle(id,key,on,off){state[key]=!state[key];$(id).setAttribute('aria-pressed',state[key]);$(id).querySelector('span').textContent=state[key]?on:off;}
 function setInvert(value){state.invert=value;document.body.classList.toggle('inverted',value);$('invert').setAttribute('aria-pressed',value);$('invert').querySelector('span').textContent=value?'ON (#F4F4F4)':'OFF';}
 // APNG of the front curve only: from its first stroke to the finished curve, with its light and
-// ripple, framed for a 1080 x 1440 portrait at 24 fps. The live view pauses while it renders.
-const apngSize={width:1080,height:1440,fps:24};let exporting=false;
+// ripple, on a transparent background. Always 360 px wide (3:4 portrait, 360 x 480) and at most
+// 5 MB: when a long meter would exceed that at 24 fps, it is re-rendered at 16, 12, then 8 fps.
+// The live view pauses while it renders.
+const apngSize={width:360,height:480},apngFps=[24,16,12,8],apngLimit=5*1024*1024;let exporting=false;
 async function exportApng(){if(exporting)return;const shown=shared?.display(now())??loop;if(shown.empty){announce('Nothing to export · draw a rhythm first.',true);return;}
  const front=Object.create(shown);Object.assign(front,{figures:[],history:[],epoch:0,revealEpoch:0,lastBoundary:-1e30,layoutAt:-1e30,phase:Loop.prototype.phase,repeating:Loop.prototype.repeating,cyclePhase:Loop.prototype.cyclePhase});
- const button=$('apng-export');exporting=true;button.disabled=true;const encoder=new ApngEncoder(apngSize.width,apngSize.height,apngSize.fps);
- try{await view.capture(front,state,apngSize,async(rgba,i,count)=>{await encoder.add(rgba);if(i%6===0||i===count-1){announce(`APNG export · frame ${i+1}/${count}`);await new Promise(r=>setTimeout(r,0));}});
-  const blob=encoder.blob(),url=URL.createObjectURL(blob),a=document.createElement('a'),meter=meters[front.active.settings.meter].label.replace('/','-');a.href=url;a.download=`rhythmic-v12-front-${meter}-${new Date().toISOString().replaceAll(':','-')}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
-  announce(`APNG saved · ${apngSize.width} × ${apngSize.height} · ${apngSize.fps} fps · ${front.duration.toFixed(2)} s · ${(blob.size/1048576).toFixed(1)} MB`);}
+ const button=$('apng-export');exporting=true;button.disabled=true;
+ try{let blob,fps;for(fps of apngFps){const encoder=new ApngEncoder(apngSize.width,apngSize.height,fps);let background=null;
+   await view.capture(front,state,{...apngSize,fps},async(rgba,i,count)=>{background??=[rgba[0],rgba[1],rgba[2]];/* frame 0 corner: the flat background */await encoder.add(colorToAlpha(rgba,background));if(i%6===0||i===count-1){announce(`APNG export · ${fps} fps · frame ${i+1}/${count}`);await new Promise(r=>setTimeout(r,0));}});
+   blob=encoder.blob();if(blob.size<=apngLimit)break;}
+  if(blob.size>apngLimit)throw new Error(`still ${(blob.size/1048576).toFixed(1)} MB at ${fps} fps`);
+  const url=URL.createObjectURL(blob),a=document.createElement('a'),meter=meters[front.active.settings.meter].label.replace('/','-');a.href=url;a.download=`rhythmic-v12-front-${meter}-${new Date().toISOString().replaceAll(':','-')}.apng`;a.click();setTimeout(()=>URL.revokeObjectURL(url),20000);
+  announce(`APNG saved (transparent) · ${apngSize.width} × ${apngSize.height} · ${fps} fps · ${front.duration.toFixed(2)} s · ${(blob.size/1048576).toFixed(2)} MB`);}
  catch(e){announce('APNG export failed: '+e.message,true);}finally{exporting=false;button.disabled=false;}}
 function exportFile(perspective){try{const xml=makeSvg(shared?.display(now())??loop,{...state,cameraTarget:view.controls.target.toArray()},now(),perspective?view.camera:null,view.width/view.height);downloadSvg(xml,perspective);announce(`${perspective?'Perspective':'Orthographic'} SVG saved · 1920 x 1080`);}catch(e){announce(e.message,true);}}
 function events(){

@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.1.0)
+# RhythmicVisual v12 — Web (1.2.0)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -25,7 +25,7 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 - **고정된 모드**: 레이아웃 SHIFT RIGHT, 스펙트럼 Area: Alternating, 라이트 RAINBOW, 커브 FLAT. 해당 메뉴와 ARC degree 슬라이더는 없습니다. 예전 HELIX 기록도 평면 커브로 그립니다.
 - **삭제한 메뉴**: Version 드롭다운(왼쪽 아래에 `v12` 표기), Connect Palette Gear, Fullscreen.
 - **All clear** (왼쪽 패널 맨 아래): 모든 접속자 화면의 공유 갤러리를 비우고, 모든 화면을 흰 배경(Invert ON)으로 되돌립니다. 영구 보관 기록(archive)은 지우지 않으며, 마지막 박자는 유지됩니다. 비운 뒤 화면은 빈 상태이고, 다음 리듬부터 다시 쌓입니다. **Restart my rhythm**은 현재 박자의 기본 리듬을 새로 그립니다.
-- **Front curve APNG export**: 화면 맨 앞 커브가 처음 그려지는 과정(빛·큰 원 포함)을 1080 × 1440 세로, 24 fps APNG로 저장합니다. 히스토리와 다른 박자 묶음은 제외하고, 커브가 화면을 채우도록 따로 구도를 잡습니다(큰 원은 커지면서 프레임 밖으로 나갑니다). 렌더링 중에는 화면이 잠시 멈추며, 바뀐 영역만 저장해 용량을 줄입니다. 파일 확장자는 호환성을 위해 `.png`입니다.
+- **Front curve APNG export**: 화면 맨 앞 커브가 처음 그려지는 과정(빛·큰 원 포함)을 **투명 배경** APNG(`.apng`)로 저장합니다. 가로는 항상 360px(세로 480px, 3:4)이고 파일은 5MB 이하입니다. 24 fps로 만든 결과가 5MB를 넘으면 16·12·8 fps로 다시 만듭니다(12/3 4초 약 2.7MB, 40/4 13.3초 약 3MB로 모두 24 fps). 투명도는 화면 배경색을 빼내는 방식(color-to-alpha)이라, 흰 배경에 다시 얹으면 화면과 같고 어두운 배경에서는 커브가 검게 보입니다. 밝은 커브가 필요하면 Invert OFF 상태에서 내보내세요. 히스토리와 다른 박자 묶음은 제외하고, 렌더링 중에는 화면이 잠시 멈춥니다.
 - **Curve colors: RANDOM**: 켤 때마다 모든 커브에 새 색을 다시 뽑습니다.
 - **소리**: 징 하나. 화면 맨 앞 가장 최근 커브의 큰 원(리플)이 생길 때마다 울립니다. 화면이 비어 있으면 울리지 않습니다.
 
@@ -40,9 +40,13 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 
 ## 검증
 
-`npm test`(단위 20개)와 `tests/browser.mjs`, `tests/stress-browser.mjs`(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징을 검사합니다.
+`npm test`(단위 21개)와 `tests/browser.mjs`, `tests/stress-browser.mjs`(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징을 검사합니다.
 
 ## 변경 기록
+
+### v12 1.2.0 (2026-11-29)
+
+- APNG: 확장자 `.apng`, 투명 배경(RGBA, color-to-alpha), 가로 360px 고정(360 × 480), 5MB 이하(넘으면 fps를 낮춰 재생성).
 
 ### v12 1.1.0 (2026-11-29)
 

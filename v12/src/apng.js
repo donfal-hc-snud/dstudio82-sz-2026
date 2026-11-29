@@ -1,5 +1,5 @@
 // Minimal APNG (animated PNG) encoder, no dependencies.
-// Frames are RGB, 8 bit. Each frame stores only the rectangle that changed since the
+// Frames are RGBA, 8 bit (transparent background). Each frame stores only the rectangle that changed since the
 // previous one (dispose NONE, blend SOURCE), and identical frames extend the previous delay.
 
 const crcTable = (() => {
@@ -37,6 +37,24 @@ async function zlib(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+// Colour to alpha: turn a known flat background into transparency. Each pixel gets the
+// smallest alpha that, composited back over the background, reproduces it exactly
+// (dark curves stay opaque; faint light becomes a translucent tint).
+export function colorToAlpha(rgba, background) {
+  const out = new Uint8Array(rgba.length), b = background.map(v => v / 255);
+  for (let i = 0; i < rgba.length; i += 4) {
+    let a = 0;
+    for (let c = 0; c < 3; c++) {
+      const v = rgba[i + c] / 255, k = v > b[c] ? (v - b[c]) / (1 - b[c]) : v < b[c] ? (b[c] - v) / b[c] : 0;
+      if (k > a) a = k;
+    }
+    if (a < 0.5 / 255) continue; // fully transparent
+    for (let c = 0; c < 3; c++) out[i + c] = Math.round(Math.min(1, Math.max(0, (rgba[i + c] / 255 - b[c]) / a + b[c])) * 255);
+    out[i + 3] = Math.round(a * 255);
+  }
+  return out;
+}
+
 export class ApngEncoder {
   constructor(width, height, fps) {
     Object.assign(this, { width, height, fps, frames: [], previous: null });
@@ -52,7 +70,7 @@ export class ApngEncoder {
         const base = y * width * 4;
         for (let x = 0; x < width; x++) {
           const i = base + x * 4;
-          if (rgba[i] !== prev[i] || rgba[i + 1] !== prev[i + 1] || rgba[i + 2] !== prev[i + 2]) {
+          if (rgba[i] !== prev[i] || rgba[i + 1] !== prev[i + 1] || rgba[i + 2] !== prev[i + 2] || rgba[i + 3] !== prev[i + 3]) {
             if (x < x0) x0 = x;
             if (x > x1) x1 = x;
             if (y < y0) y0 = y;
@@ -62,17 +80,13 @@ export class ApngEncoder {
       }
       if (x1 < 0) { this.frames.at(-1).delay++; return; }
     }
-    const w = x1 - x0 + 1, h = y1 - y0 + 1, stride = w * 3, raw = new Uint8Array(h * (stride + 1));
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, stride = w * 4, raw = new Uint8Array(h * (stride + 1));
     // Filter "Up" on every row: smooth light gradients compress far better than unfiltered.
     let above = new Uint8Array(stride);
     const line = new Uint8Array(stride);
     for (let y = 0; y < h; y++) {
       const src = ((y0 + y) * width + x0) * 4, out = y * (stride + 1);
-      for (let x = 0; x < w; x++) {
-        line[x * 3] = rgba[src + x * 4];
-        line[x * 3 + 1] = rgba[src + x * 4 + 1];
-        line[x * 3 + 2] = rgba[src + x * 4 + 2];
-      }
+      line.set(rgba.subarray(src, src + stride));
       raw[out] = 2;
       for (let k = 0; k < stride; k++) raw[out + 1 + k] = (line[k] - above[k]) & 0xff;
       above = line.slice();
@@ -85,7 +99,7 @@ export class ApngEncoder {
     const ihdr = new Uint8Array(13);
     new DataView(ihdr.buffer).setUint32(0, this.width);
     new DataView(ihdr.buffer).setUint32(4, this.height);
-    ihdr.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
+    ihdr.set([8, 6, 0, 0, 0], 8); // 8-bit RGBA
     parts.push(chunk('IHDR', ihdr), chunk('acTL', u32(this.frames.length, 0))); // 0 = loop forever
     let sequence = 0;
     this.frames.forEach((f, i) => {
