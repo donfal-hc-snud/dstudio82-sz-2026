@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f4f4"><meta name="version" content="v12-lite 1.0.0"><meta name="description" content="RhythmicVisual v12-lite — an interactive study of rhythm, curves and dispersed light."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath d=%27M32 4C64 4 64 32 32 32S0 60 32 60%27 fill=%27none%27 stroke=%27%23778899%27 stroke-width=%274%27/%3E%3C/svg%3E"><title>RhythmicVisual — v12-lite</title><link rel="stylesheet" href="./src/style.css"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f4f4f4"><meta name="version" content="v12-lite 1.0.1"><meta name="description" content="RhythmicVisual v12-lite — an interactive study of rhythm, curves and dispersed light."><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath d=%27M32 4C64 4 64 32 32 32S0 60 32 60%27 fill=%27none%27 stroke=%27%23778899%27 stroke-width=%274%27/%3E%3C/svg%3E"><title>RhythmicVisual — v12-lite</title><link rel="stylesheet" href="./src/style.css"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script></head>
 <body class="inverted">
-<canvas id="stage" aria-label="리듬 커브와 빛을 표시하는 3D 캔버스"></canvas><canvas id="labels" aria-hidden="true"></canvas>
+<canvas id="stage" aria-label="리듬 커브와 빛을 표시하는 3D 캔버스"></canvas>
 <button id="ui-toggle" aria-expanded="true">Hide UI</button>
 <aside class="panel left" id="controls" aria-label="Curve controls">
 <section id="light-panel" class="gui"><h2>Meter light<button class="collapse" aria-label="Collapse Meter light" aria-expanded="true">−</button></h2><div class="gui-body" id="light-controls"></div></section>
@@ -14,6 +14,6 @@
 <button id="invert" aria-pressed="true">Invert: <span>ON (#F4F4F4)</span></button>
 <div class="meter-control"><label for="meter-dial">meter</label><div id="meter-knob"><svg viewBox="0 0 90 92" aria-hidden="true"><path class="dial-base" d="M27.322 68.678 A25 25 0 1 1 62.678 68.678"/><path id="meter-arc" class="dial-active"/><line id="meter-needle" x1="45" y1="51" x2="45" y2="32"/></svg><input id="meter-dial" type="range" min="0" max="9" step="1" value="6" aria-label="박자 선택 다이얼"></div><strong id="selected-meter">12/3</strong><p id="meter-status">active</p><span id="meter-order">40/4 -&gt; 4/4</span><select id="meter-select" aria-label="Meter"></select><span id="beats" class="sr-only"></span></div>
 <button id="audio-start">Enable sound</button>
-<div class="help"><p>SPACE: rhythm count<br>Left/Right: meter<br>Up/Down: invert</p><button id="tap">Tap rhythm (Space)</button><p id="audio-note">Enable sound to start audio.</p></div>
+<div class="help"><p>SPACE: rhythm count<br>Left/Right: meter<br>Up/Down: invert</p><button id="tap">Tap rhythm (Space)</button><button id="start-window" title="화면 영역 960×540 새 창으로 열기 (이후 창 크기에 따라 렌더 해상도 변화)">Open 960 × 540 window</button><p id="audio-note">Enable sound to start audio.</p></div>
 </aside><p id="version-label" aria-label="Version">v12-lite</p><div id="error" role="alert" hidden></div>
 <script type="module" src="./src/main.js"></script></body></html>
