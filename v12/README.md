@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.3.0)
+# RhythmicVisual v12 — Web (1.4.0)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -21,12 +21,16 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 - **첫 화면**: 공유 갤러리를 먼저 불러온 뒤 첫 프레임을 그립니다. 접속하자마자 지금까지의 히스토리가 보이고, 기본 리듬이 잠깐 그려졌다가 바뀌는 일이 없습니다. 4초 안에 갤러리를 못 받으면(오프라인) 로컬 루프로 시작합니다.
 - **시작 박자**: 마지막 사용자가 선택한 박자(`lastMeter`)로 시작합니다. 인덱스에 없으면 맨 앞 묶음의 박자, 그것도 없으면 12/3.
 - **박자 순서**: 분자(소박 합산) 내림차순, 같으면 분모가 큰 것부터 — 40/4, 40/2, 24/3, 24/2, 20/2, 16/4, 12/3, 8/4, 6/3, 4/4. 다이얼·메뉴·좌우 화살표가 이 순서를 따릅니다. 저장된 기록의 박자 번호는 바꾸지 않았습니다.
-- **기본값**: white brightness 0.5 · spectrum opacity 0.1 · spread 250 · softness 1 · resolution 0.1.
+- **기본값**: white brightness 0.3 · spectrum opacity 0.05 · spread 250 · softness 1 · resolution 0.2 · Horizontal Interval 3 · Depth Interval 0.3 · (P.y −5).
+- **관객이 바꿀 수 없는 값**: spectrum resolution과 P.y는 패널에 없습니다(기본값 고정). P.x는 **Horizontal Interval**, P.z는 **Depth Interval**로 이름을 바꿨습니다.
+- **Tap rhythm (Space)**: 화면 가운데 아래. 카메라가 커브 전체를 가로 중앙에 두므로 버튼과 커브의 중심축이 같습니다.
+- **History visible / History hide**: 누를 때마다 히스토리를 숨기고 보이며 이름이 바뀝니다. Hide depth history 버튼은 없습니다.
 - **고정된 모드**: 레이아웃 SHIFT RIGHT, 스펙트럼 Area: Alternating, 라이트 RAINBOW, 커브 FLAT. 해당 메뉴와 ARC degree 슬라이더는 없습니다. 예전 HELIX 기록도 평면 커브로 그립니다.
 - **삭제한 메뉴**: Version 드롭다운(왼쪽 아래에 `v12` 표기), Connect Palette Gear, Fullscreen.
 - **All clear** (왼쪽 패널 맨 아래): 모든 접속자 화면의 공유 갤러리를 비우고, 모든 화면을 흰 배경(Invert ON)으로 되돌립니다. 영구 보관 기록(archive)은 지우지 않으며, 마지막 박자는 유지됩니다. 비운 뒤 화면은 빈 상태이고, 다음 리듬부터 다시 쌓입니다. **Restart my rhythm**은 현재 박자의 기본 리듬을 새로 그립니다.
-- **Orthographic export**: 현재 화면 전체를 정투영 SVG(1920 × 1080)로 저장합니다. 원근(Perspectively) SVG 내보내기는 1.3.0에서 삭제했습니다.
-- **Front curve GLB export**: 화면 맨 앞 커브를 애니메이션과 함께 glTF 2.0 바이너리(`.glb`)로 저장합니다. 단위는 1 = 소박 하나, 커브 시작점이 원점, XY 평면, Y 위쪽입니다. 커브는 튜브 메시(구간 192개 내외, 12/3 기준), 박자 이음점은 구, 움직이는 헤드는 구, 큰 원은 링(모프 타깃 2개: 커짐·옅어짐)입니다. 애니메이션은 두 개로 둘 다 한 루프 길이입니다: **Draw**(처음 그려짐: 구간이 탄생 시각에 나타남, 헤드 이동, 큰 원), **Loop**(그 뒤 반복: 이동 갭이 지나가는 구간이 숨음, 헤드, 큰 원). 구간 표시는 STEP 키, 재질은 KHR_materials_unlit, 색은 화면을 따릅니다(Invert ON이면 검정, OFF면 흰색, RANDOM이면 그 색). 스펙트럼 빛은 화면 셰이더 효과라 glTF로 담을 수 없어 제외합니다. 12/3 약 0.5MB, 40/4 약 1.7MB이며 Khronos glTF Validator 오류·경고 0개입니다.
+- **Export (숨김)**: 키보드 **Ctrl+Alt+Shift+E**를 누르면 오른쪽 패널에 **Orthographic export**와 **Perspective export**가 나타나고, 다시 누르면 숨겨집니다. 현재 화면 전체를 정투영 또는 지금 카메라의 원근 SVG(1920 × 1080)로 저장합니다.
+- **맨 앞 커브**: 다른 화면(또는 이전 방문)에서 그린 커브도 맨 앞에 있으면 그려지고 루프합니다. 그 커브의 시작 시각은 커브마다 한 번 고정되어 서버 시계 보정 때문에 큰 원이 튀지 않습니다.
+- **큰 원이 끊기지 않음**: 다른 화면의 커브가 맨 앞에 있을 때 이 화면에서 입력한 리듬·박자는 화면에 보이는 큰 원이 끝나는 순간에 시작합니다(이전에는 이 화면 자체 시계의 경계에서 시작해 큰 원이 도중에 처음으로 돌아갔습니다).
 - **Curve colors: RANDOM**: 켤 때마다 모든 커브에 새 색을 다시 뽑습니다.
 - **소리**: 징 하나. 화면 맨 앞 가장 최근 커브의 큰 원(리플)이 생길 때마다 울립니다. 화면이 비어 있으면 울리지 않습니다.
 
@@ -41,9 +45,19 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 
 ## 검증
 
-`npm test`(단위 19개)와 `tests/browser.mjs`, `tests/stress-browser.mjs`(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징을 검사합니다.
+`npm test`(단위 21개)와 `tests/browser.mjs`, `tests/stress-browser.mjs`(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
 
 ## 변경 기록
+
+### v12 1.4.0 (2026-12-01)
+
+- 기본값: white brightness 0.3, spectrum opacity 0.05, spectrum resolution 0.2, Depth Interval(P.z) 0.3.
+- spectrum resolution·P.y 슬라이더 숨김(값 유지). P.x → Horizontal Interval, P.z → Depth Interval.
+- GLB 내보내기 삭제(GLTFExporter 제거). 원근 SVG 내보내기 복원. 내보내기 버튼은 오른쪽 패널, Ctrl+Alt+Shift+E로만 표시.
+- 도움말에서 "Dial turn: meter" 삭제. Hide depth history 버튼 삭제. History 버튼은 History visible / History hide로 표시.
+- Tap rhythm 버튼을 화면 하단 가운데로 이동.
+- 수정: 다른 화면·이전 방문의 맨 앞 커브가 그려지지 않고 정지해 있던 문제.
+- 수정: 큰 원(징)이 도중에 갑자기 처음으로 돌아가던 문제 — 입력 경계를 화면의 큰 원에 맞추고, 원격 커브 시작 시각을 고정.
 
 ### v12 1.3.0 (2026-11-29)
 

@@ -33,6 +33,10 @@ export class SharedGallery {
     this.clockOffset = 0;
     this.clockRtt = Infinity;
     this.loaded = false;
+    this.anchors = new Map();
+    // While a remote curve is in front, the local loop takes its boundaries from it.
+    this.remote = null;
+    loop.clock = () => this.remote;
     if (initial?.loaded) {
       this.gallery = initial.gallery;
       this.loaded = true;
@@ -144,8 +148,10 @@ export class SharedGallery {
     const gallery = this.optimistic();
     // A loaded but empty gallery (nothing saved yet, or after All clear) shows an empty scene.
     // Only an unreachable gallery falls back to the local loop.
-    if (!gallery.figures.length) return this.loaded ? this.empty() : this.loop;
-    return galleryLoop(this.loop, gallery, now, this.ownedIds, this.cache, this.clockOffset);
+    if (!gallery.figures.length) { this.remote = null; return this.loaded ? this.empty() : this.loop; }
+    const display = galleryLoop(this.loop, gallery, now, this.ownedIds, this.cache, this.clockOffset, this.anchors);
+    this.remote = display.remote ? { epoch: display.epoch, duration: display.duration } : null;
+    return display;
   }
   empty() {
     const view = Object.create(this.loop);

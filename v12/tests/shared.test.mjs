@@ -21,7 +21,10 @@ test('all writes counted, display remains eight figures by eight curves', () => 
   assert.equal(restored.figures.length, 7);
   assert.equal(restored.history.length, 7);
   assert.equal(restored.active.settings.meter, trace.settings.meter);
-  assert.equal(restored.phase(100), restored.duration);
+  // A restored (remote) front curve is drawn and looped, not frozen fully drawn.
+  assert.equal(restored.remote, true);
+  assert.equal(restored.phase, Loop.prototype.phase);
+  assert.ok(restored.phase(100) >= 0 && restored.phase(100) <= restored.duration);
   assert.equal(local.history.length, 0);
 });
 
@@ -135,4 +138,26 @@ test('a loaded empty gallery shows an empty scene with no jing; offline shows th
   assert.deepEqual(layerViews(view, { history: true }, 1), []);
   const audio = new AudioEngine(() => view, () => {}); audio.armTime = -1;
   assert.deepEqual(audio.plan(0, 50), []);
+});
+
+test('remote start is anchored: refining the clock offset never moves the ripple', () => {
+  const loop = new Loop(0), anchors = new Map();
+  const gallery = appendTrace(emptyGallery(), { id: 'r1', createdAt: Date.now() - 2_000, settings: { meter: 6, rhythm: '', startRight: true } });
+  const a = galleryLoop(loop, gallery, 50, new Set(), new Map(), 0, anchors);
+  const b = galleryLoop(loop, gallery, 50, new Set(), new Map(), 300, anchors);
+  assert.equal(b.epoch, a.epoch);
+  assert.equal(b.cyclePhase(51), a.cyclePhase(51));
+});
+
+test('own rhythm under a remote curve starts on that curve\'s boundary (no cut ripple)', () => {
+  const loop = new Loop(0, () => 1);
+  // A remote 12/3 curve started at t = 1.3 s: its ripple cycles end at 5.3, 9.3, …
+  loop.clock = () => ({ epoch: 1.3, duration: 4 });
+  assert.ok(loop.submit({ ...loop.active.settings, rhythm: '3 3 3 3' }, 2));
+  assert.equal(loop.pending.time, 5.3);
+  loop.update(5.31);
+  assert.equal(loop.lastBoundary, 5.3);
+  loop.clock = () => null; // now the visitor's own curve is in front, on its own clock
+  assert.ok(Math.abs(loop.cyclePhase(5.31) - .01) < 1e-9);
+  assert.equal(loop.nextBoundary(6), 9.3);
 });

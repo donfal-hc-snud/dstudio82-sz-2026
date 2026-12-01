@@ -43,7 +43,9 @@ export function clearGallery(gallery) {
 }
 
 // clockOffset: estimated server Date.now() minus this browser's Date.now(), in ms.
-export function galleryLoop(local, gallery, now, ownedIds, cache, clockOffset = 0) {
+// anchors (optional Map): the start time chosen for each remote front curve, kept so the ripple
+// never jumps when the clock offset estimate is refined.
+export function galleryLoop(local, gallery, now, ownedIds, cache, clockOffset = 0, anchors = null) {
   if (!gallery.figures.length) return local;
   const geometry = trace => {
     if (!cache.has(trace.id)) cache.set(trace.id, generate(trace.settings));
@@ -70,14 +72,20 @@ export function galleryLoop(local, gallery, now, ownedIds, cache, clockOffset = 
     display.revealEpoch = local.revealEpoch;
     display.lastBoundary = local.lastBoundary;
   } else {
-    // Remote work stays fully drawn. Only the owner's current curve has a moving gap.
+    // Another screen's curve (or an earlier visit's): drawn and looped like the visitor's own,
+    // timed from when it was saved. The start is anchored once per curve, so refining the
+    // server clock offset (every sync) never makes the ripple jump or restart.
     const age = Math.max(0, (Date.now() + clockOffset - newest.createdAt) / 1000);
-    display.epoch = display.revealEpoch = now - age;
+    let epoch = now - age;
+    const anchored = anchors?.get(newest.id);
+    if (anchored !== undefined && Math.abs(anchored - epoch) < 1) epoch = anchored;
+    else anchors?.set(newest.id, epoch);
+    display.epoch = display.revealEpoch = epoch;
     display.lastBoundary = -1e30;
-    display.phase = () => display.duration;
-    display.repeating = () => false;
+    display.remote = true;
   }
   const visibleIds = new Set(gallery.figures.flatMap(f => f.traces.map(t => t.id)));
   for (const id of cache.keys()) if (!visibleIds.has(id)) cache.delete(id);
+  if (anchors) for (const id of anchors.keys()) if (id !== newest.id) anchors.delete(id);
   return display;
 }
