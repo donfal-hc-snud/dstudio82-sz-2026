@@ -33,7 +33,8 @@ function setInvert(value){state.invert=value;document.body.classList.toggle('inv
 function exportSvg(perspective){try{const xml=makeSvg(shared?.display(now())??loop,{...state,cameraTarget:view.controls.target.toArray()},now(),perspective?view.camera:null,view.width/view.height);downloadSvg(xml,perspective);announce(`${perspective?'Perspective':'Orthographic'} SVG saved · 1920 x 1080`);}catch(e){announce(e.message,true);}}
 // The export buttons stay hidden from visitors; Ctrl+Alt+Shift+E shows or hides them.
 function toggleExport(){const tools=$('export-tools');tools.hidden=!tools.hidden;if(!tools.hidden&&document.body.classList.contains('controls-hidden'))$('ui-toggle').click();}
-function setHistory(value){state.history=value;$('history-toggle').setAttribute('aria-pressed',value);$('history-toggle').textContent=value?'History visible':'History hide';}
+// The button names what it does: History hide while the history is shown, History visible while hidden.
+function setHistory(value){state.history=value;$('history-toggle').setAttribute('aria-pressed',value);$('history-toggle').textContent=value?'History hide':'History visible';}
 function events(){
  $('rhythm').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!e.repeat)apply();}});$('apply').onclick=()=>apply();$('meter-select').onchange=e=>choose(e.target.value);$('meter-dial').oninput=e=>choose(meterOrder[Number(e.target.value)]);$('tap').onclick=tap;
  $('camera-reset').onclick=()=>view.frameCamera(shared?.display(now())??loop,state,now());$('clear-all').onclick=()=>{loop.clear(now());shared?.publish(loop.active.settings);$('rhythm').value='';recordingText='';view.frameCamera(shared?.display(now())??loop,state,now());announce('Drawing the current meter’s default rhythm. Shared records are saved.');audio.tick();};

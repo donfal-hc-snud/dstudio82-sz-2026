@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.4.1)
+# RhythmicVisual v12 — Web (1.4.2)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -24,7 +24,7 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 - **기본값**: white brightness 0.3 · spectrum opacity 0.05 · spread 250 · softness 1 · resolution 0.2 · Horizontal Interval 3 · Depth Interval 0.3 · (P.y −5).
 - **관객이 바꿀 수 없는 값**: spectrum resolution과 P.y는 패널에 없습니다(기본값 고정). P.x는 **Horizontal Interval**, P.z는 **Depth Interval**로 이름을 바꿨습니다.
 - **Tap rhythm (Space)**: 화면 가운데 아래. 카메라가 커브 전체를 가로 중앙에 두므로 버튼과 커브의 중심축이 같습니다.
-- **History visible / History hide**: 누를 때마다 히스토리를 숨기고 보이며 이름이 바뀝니다. Hide depth history 버튼은 없습니다.
+- **History hide / History visible**: 버튼 이름이 누르면 할 일을 나타냅니다. 히스토리가 보일 때는 History hide(누르면 숨김), 숨겨져 있을 때는 History visible(누르면 다시 보임). Hide depth history 버튼은 없습니다.
 - **고정된 모드**: 레이아웃 SHIFT RIGHT, 스펙트럼 Area: Alternating, 라이트 RAINBOW, 커브 FLAT. 해당 메뉴와 ARC degree 슬라이더는 없습니다. 예전 HELIX 기록도 평면 커브로 그립니다.
 - **삭제한 메뉴**: Version 드롭다운(왼쪽 아래에 `v12` 표기), Connect Palette Gear, Fullscreen.
 - **All clear** (왼쪽 패널 맨 아래): 모든 접속자 화면의 공유 갤러리를 비우고, 모든 화면을 흰 배경(Invert ON)으로 되돌립니다. 영구 보관 기록(archive)은 지우지 않으며, 마지막 박자는 유지됩니다. 비운 뒤 화면은 빈 상태이고, 다음 리듬부터 다시 쌓입니다. **Restart my rhythm**은 현재 박자의 기본 리듬을 새로 그립니다.
@@ -48,6 +48,10 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 `npm test`(단위 22개), `npm run test:ripple`(`PROD_SIM=1 npm run dev`로 띄운 실제 배포와 비슷한 조건—CDN 캐시, 1.4초 Blob 읽기, 네트워크 지연, 서버 시계 차이—에서 90초 동안 큰 원이 한 번도 튀지 않는지)와 `tests/browser.mjs`, `tests/stress-browser.mjs`(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
 
 ## 변경 기록
+
+### v12 1.4.2 (2026-12-01)
+
+- History 버튼 이름을 동작 기준으로 바꿈: 보일 때 History hide, 숨겨졌을 때 History visible.
 
 ### v12 1.4.1 (2026-12-01)
 
