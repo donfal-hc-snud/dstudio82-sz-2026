@@ -13,10 +13,25 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 // without a Blob token. Records vanish when the server stops.
 let gallery = emptyGallery();
 const json = (res, status, body) => {
-  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Server-Time': String(Date.now()) });
+  res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Server-Time': String(Date.now() + skew), 'X-Server-Elapsed': '0' });
   res.end(JSON.stringify(body));
 };
+// PROD_SIM=1 imitates production for tests/ripple-steady.mjs: GET cached 3 s at the "CDN" (a HIT
+// keeps its first X-Server-Time, Age in whole seconds), a MISS takes 1400 ms like a Blob read,
+// 60-200 ms of network each way, and a server clock 2.5 s ahead of the browser.
+const prodSim = process.env.PROD_SIM === '1', skew = prodSim ? 2500 : 0;
+let cached = null;
+const net = () => new Promise(r => setTimeout(r, 60 + Math.random() * 140));
 async function api(req, res) {
+  if (prodSim) await net();
+  if (req.method === 'GET' && prodSim) {
+    const t = Date.now();
+    if (cached && t - cached.at < 3000) { await net(); res.writeHead(200, { ...cached.headers, 'x-vercel-cache': 'HIT', Age: String(Math.floor((t - cached.at) / 1000)) }); return res.end(cached.body); }
+    const arrived = Date.now(); await new Promise(r => setTimeout(r, 1400)); const left = Date.now();
+    const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Server-Time': String(arrived + skew), 'X-Server-Elapsed': String(left - arrived) };
+    cached = { at: left, body: JSON.stringify(gallery), headers };
+    await net(); res.writeHead(200, { ...headers, 'x-vercel-cache': 'MISS', Age: '0' }); return res.end(cached.body);
+  }
   if (req.method === 'GET') return json(res, 200, gallery);
   if (req.method === 'DELETE') { gallery = clearGallery(gallery); return json(res, 200, gallery); }
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed.' });

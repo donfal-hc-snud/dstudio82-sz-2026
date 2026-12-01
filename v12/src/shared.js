@@ -40,7 +40,7 @@ export class SharedGallery {
     if (initial?.loaded) {
       this.gallery = initial.gallery;
       this.loaded = true;
-      if (initial.response) this.clock({ headers: initial.response.headers }, initial.response.sent, initial.response.received, true);
+      if (initial.response) this.clock({ headers: initial.response.headers }, initial.response.sent, initial.response.received);
     }
     try {
       const stored = JSON.parse(localStorage.getItem(queueKey) || '[]');
@@ -64,16 +64,22 @@ export class SharedGallery {
     if (this.busy) this.again = true;
     else this.sync();
   }
-  // Keep the lowest-latency sample: its server time is the most trustworthy.
-  clock(response, sent, received, cached) {
+  // Server clock offset from fresh responses only. A CDN-cached GET (x-vercel-cache HIT/STALE,
+  // Age > 0) carries the time it was first made, with its age rounded to whole seconds, so it
+  // can be a second or more off: it is never used. The server sends the time the request
+  // arrived (X-Server-Time) and how long it took (X-Server-Elapsed, e.g. a slow Blob read), so
+  // only the network part of the round trip is split in two. Lowest network latency wins.
+  clock(response, sent, received) {
     const serverTime = Number(response.headers.get('x-server-time'));
     if (!Number.isFinite(serverTime) || serverTime <= 0) return;
-    const age = cached ? Number(response.headers.get('age')) || 0 : 0;
-    const rtt = received - sent;
+    const cache = (response.headers.get('x-vercel-cache') || '').toUpperCase();
+    if (cache === 'HIT' || cache === 'STALE' || Number(response.headers.get('age')) > 0) return;
+    const elapsed = Math.max(0, Number(response.headers.get('x-server-elapsed')) || 0);
+    const rtt = Math.max(0, received - sent - elapsed);
     this.clockRtt *= 1.05; // Let an old best sample expire slowly.
     if (rtt > this.clockRtt) return;
     this.clockRtt = rtt;
-    this.clockOffset = serverTime + age * 1000 + rtt / 2 - received;
+    this.clockOffset = serverTime + elapsed + rtt / 2 - received;
   }
   accept(gallery) {
     if (!gallery || gallery.version !== 1 || gallery.sequence < this.gallery.sequence) return;
@@ -101,7 +107,7 @@ export class SharedGallery {
         continue;
       }
       if (!response.ok) throw new Error('Save pending · retrying');
-      this.clock(response, sent, Date.now(), false);
+      this.clock(response, sent, Date.now());
       this.accept(await response.json());
       this.queue.shift();
       this.remember();
@@ -120,7 +126,7 @@ export class SharedGallery {
       const sent = Date.now();
       const response = await fetch('/api/traces');
       if (!response.ok) throw new Error('Shared gallery offline · retrying');
-      this.clock(response, sent, Date.now(), true);
+      this.clock(response, sent, Date.now());
       this.accept(await response.json());
       const note = this.rejected ? ' · one invalid record skipped' : '';
       const shown = this.gallery.figures.reduce((n, f) => n + f.traces.length, 0);

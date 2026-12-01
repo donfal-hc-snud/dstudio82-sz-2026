@@ -144,9 +144,25 @@ test('remote start is anchored: refining the clock offset never moves the ripple
   const loop = new Loop(0), anchors = new Map();
   const gallery = appendTrace(emptyGallery(), { id: 'r1', createdAt: Date.now() - 2_000, settings: { meter: 6, rhythm: '', startRight: true } });
   const a = galleryLoop(loop, gallery, 50, new Set(), new Map(), 0, anchors);
-  const b = galleryLoop(loop, gallery, 50, new Set(), new Map(), 300, anchors);
-  assert.equal(b.epoch, a.epoch);
-  assert.equal(b.cyclePhase(51), a.cyclePhase(51));
+  for (const offset of [300, -900, 1600, 5000]) {
+    const b = galleryLoop(loop, gallery, 50 + offset / 1000, new Set(), new Map(), offset, anchors);
+    assert.equal(b.epoch, a.epoch);
+    assert.equal(b.cyclePhase(51), a.cyclePhase(51));
+  }
+});
+
+test('clock offset: cached CDN answers are ignored, server processing time is not network delay', async () => {
+  const { SharedGallery } = await import('../src/shared.js');
+  const headers = h => ({ headers: { get: k => h[k.toLowerCase()] ?? null } });
+  const g = { clockOffset: 0, clockRtt: Infinity };
+  // Server clock = client clock + 2000 ms. Sent at 0; 100 ms up, so it arrives at server time
+  // 2100; the Blob read takes 1400 ms; 100 ms down, received at 1600 (client).
+  SharedGallery.prototype.clock.call(g, headers({ 'x-server-time': '2100', 'x-server-elapsed': '1400', 'x-vercel-cache': 'MISS', age: '0' }), 0, 1600);
+  assert.equal(g.clockOffset, 2000);
+  const best = g.clockOffset;
+  // A cached copy (HIT, Age 1) answered fast but carries old time: ignored.
+  SharedGallery.prototype.clock.call(g, headers({ 'x-server-time': '1000', 'x-vercel-cache': 'HIT', age: '1' }), 2400, 2450);
+  assert.equal(g.clockOffset, best);
 });
 
 test('own rhythm under a remote curve starts on that curve\'s boundary (no cut ripple)', () => {

@@ -34,12 +34,16 @@ function limited(req) {
 }
 
 export default async function handler(req, res) {
+  // X-Server-Time: when the request arrived. X-Server-Elapsed: how long it took to answer (a Blob
+  // read can take over a second), so the browser can work out the clock offset precisely.
+  const arrived = Date.now();
   res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Server-Time', String(Date.now()));
+  res.setHeader('X-Server-Time', String(arrived));
+  const stamp = () => res.setHeader('X-Server-Elapsed', String(Date.now() - arrived));
   if (req.method === 'GET') {
     try {
       const gallery = await readGallery();
-      res.setHeader('X-Server-Time', String(Date.now()));
+      stamp();
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3');
       return res.status(200).json(gallery);
     } catch { return res.status(503).json({ error: 'Shared gallery temporarily unavailable.' }); }
@@ -57,7 +61,7 @@ export default async function handler(req, res) {
     // All clear: empty the shared view for every screen; archives stay.
     try {
       const gallery = await clearShared();
-      res.setHeader('X-Server-Time', String(Date.now()));
+      stamp();
       return res.status(200).json(gallery);
     } catch { return res.status(503).json({ error: 'All clear delayed. Try again.' }); }
   }
@@ -68,7 +72,7 @@ export default async function handler(req, res) {
   } catch (error) { return res.status(400).json({ error: error.message }); }
   try {
     const gallery = await saveTrace(trace);
-    res.setHeader('X-Server-Time', String(Date.now()));
+    stamp();
     return res.status(200).json(gallery);
   } catch { return res.status(503).json({ error: 'Saving delayed. Your browser will retry.' }); }
 }

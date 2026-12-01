@@ -43,8 +43,9 @@ export function clearGallery(gallery) {
 }
 
 // clockOffset: estimated server Date.now() minus this browser's Date.now(), in ms.
-// anchors (optional Map): the start time chosen for each remote front curve, kept so the ripple
-// never jumps when the clock offset estimate is refined.
+// anchors (optional Map): the start time chosen for each remote front curve. It is fixed the first
+// time the curve is shown in front and never moved afterwards, so the ripple and the jing can never
+// jump, whatever later clock-offset estimates say.
 export function galleryLoop(local, gallery, now, ownedIds, cache, clockOffset = 0, anchors = null) {
   if (!gallery.figures.length) return local;
   const geometry = trace => {
@@ -73,13 +74,14 @@ export function galleryLoop(local, gallery, now, ownedIds, cache, clockOffset = 
     display.lastBoundary = local.lastBoundary;
   } else {
     // Another screen's curve (or an earlier visit's): drawn and looped like the visitor's own,
-    // timed from when it was saved. The start is anchored once per curve, so refining the
-    // server clock offset (every sync) never makes the ripple jump or restart.
-    const age = Math.max(0, (Date.now() + clockOffset - newest.createdAt) / 1000);
-    let epoch = now - age;
-    const anchored = anchors?.get(newest.id);
-    if (anchored !== undefined && Math.abs(anchored - epoch) < 1) epoch = anchored;
-    else anchors?.set(newest.id, epoch);
+    // timed from when it was saved. The start is anchored once per curve and kept for as long
+    // as the curve stays in front: refining the server clock offset never moves it.
+    let epoch = anchors?.get(newest.id);
+    if (epoch === undefined) {
+      const age = Math.max(0, (Date.now() + clockOffset - newest.createdAt) / 1000);
+      epoch = now - age;
+      anchors?.set(newest.id, epoch);
+    }
     display.epoch = display.revealEpoch = epoch;
     display.lastBoundary = -1e30;
     display.remote = true;
