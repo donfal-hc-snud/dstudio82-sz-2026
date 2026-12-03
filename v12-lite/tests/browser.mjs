@@ -62,6 +62,10 @@ try {
     results.label = await page.evaluate(() => { const r = document.querySelector('#meter-label .stack').getBoundingClientRect(), v = rhythmic.view, p = v.project(v.world([0, 0, 0], rhythmic.views[0])); return { bottom: Math.round(r.bottom), top: Math.round(r.top), start: Math.round(p.p[1] * innerHeight / v.height), cx: Math.round((r.left + r.right) / 2), sx: Math.round(p.p[0] * innerWidth / v.width) }; });
     assert.ok(results.label.bottom <= results.label.start && Math.abs(results.label.cx - results.label.sx) <= 2);
     results.labelCrisp = await page.evaluate(() => /^translate\(-?\d+px, ?-?\d+px\)$/.test(document.getElementById('meter-label').style.transform) && !document.querySelector('canvas#labels')); assert.equal(results.labelCrisp, true, 'label: HTML vector text at whole pixels');
+    // The jing circle is drawn on the front curve (nearest the camera), not the back one.
+    await show(page, 1);
+    results.ripple = await page.evaluate(() => { const v = rhythmic.view, z = rhythmic.views.map(w => w.offset[2]), front = rhythmic.views[z.indexOf(Math.max(...z))], cam = v.camera.position.clone(), d = w => v.world([0, 0, 0], w).distanceTo(cam); return { drawnOn: v.rippleKey, front: front.key, nearest: rhythmic.views.reduce((a, w) => d(w) < d(a) ? w : a).key }; });
+    assert.equal(results.ripple.drawnOn, results.ripple.front); assert.equal(results.ripple.front, results.ripple.nearest); assert.equal(results.ripple.front, 'curve:0');
     // Drawn together top to bottom; the jing circle fades from halfway and is gone at the end.
     for (const [name, t] of [['0.6s', .6], ['2.0s', 2], ['3.0s', 3], ['3.95s', 3.95], ['loop-5.5s', 5.5]]) { await show(page, t); await page.screenshot({ path: `test-results/lite-${name}.png`, omitBackground: true }); }
     results.transparent = alpha('test-results/lite-2.0s.png');

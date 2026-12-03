@@ -71,12 +71,14 @@ export class View{
  const ensure=v=>{let c=this.cache.get(v.key);if(c&&c.beamKey===beamKey){if(c.strokeKey!==strokeKey){this.restroke(c.record,v,state);c.strokeKey=strokeKey;}return c.record;}if(c)this.dispose(c.record);c={beamKey,strokeKey,record:this.build(v,state,1200)};this.cache.set(v.key,c);return c.record;};
  this.clear(this.sceneTarget);this.resolve(this.sceneTarget);
  const phase=clock.phase(now),gap=clock.repeating(now),rp=clock.cyclePhase(now);
+ // The jing circle belongs to the front curve: the one standing furthest forward (largest Z).
+ const front=views.reduce((a,v)=>(v.offset?.[2]??0)>(a.offset?.[2]??0)?v:a,views[0]);
  for(const v of views){const record=ensure(v),g=v.g;this.drawLayer(record,v,state,clock,now,this.sceneTarget);
   const movingData=this.lineData(),headTime=gap?(gapPhase(g,phase)-.05+g.duration)%g.duration:phase;
   if(headTime<g.duration){const c=g.curves.find(c=>headTime<c.start+c.duration)||g.curves.at(-1),q=clamp((headTime-c.start)/c.duration);this.point(movingData,this.project(this.world(curveAt(c,awaitlessReveal(q,c.ratio)).p,v)),-1);}
   this.updateDynamic(record.head,movingData);this.renderer.setRenderTarget(this.sceneTarget);this.renderer.render(record.dynamicScene,this.camera);
   // One ripple, as in v12-lite: the big circle of the front curve, the one the jing follows.
-  const radius=1.3*g.radius*rp/g.duration,alpha=rippleOpacity(rp,g.duration);if(v===views.at(-1)&&radius>0&&alpha>0){const data=this.lineData();for(let i=0;i<256;i++){const a=i*Math.PI/128,b=(i+1)*Math.PI/128;this.line(data,this.project(this.world([radius*Math.cos(a),radius*Math.sin(a),0],v)),this.project(this.world([radius*Math.cos(b),radius*Math.sin(b),0],v)),-2,-1);}const mat=record.rippleMaterial;mat.uniforms.uGapEnabled.value=0;mat.uniforms.uPhase.value=-1;mat.uniforms.uTintEnabled.value=0;mat.uniforms.uWhiteBrightness.value=state.brightness*alpha;this.updateDynamic(record.ripple,data);this.renderer.render(record.rippleScene,this.camera);}}
+  const radius=1.3*g.radius*rp/g.duration,alpha=rippleOpacity(rp,g.duration);if(v===front&&radius>0&&alpha>0){this.rippleKey=v.key;const data=this.lineData();for(let i=0;i<256;i++){const a=i*Math.PI/128,b=(i+1)*Math.PI/128;this.line(data,this.project(this.world([radius*Math.cos(a),radius*Math.sin(a),0],v)),this.project(this.world([radius*Math.cos(b),radius*Math.sin(b),0],v)),-2,-1);}const mat=record.rippleMaterial;mat.uniforms.uGapEnabled.value=0;mat.uniforms.uPhase.value=-1;mat.uniforms.uTintEnabled.value=0;mat.uniforms.uWhiteBrightness.value=state.brightness*alpha;this.updateDynamic(record.ripple,data);this.renderer.render(record.rippleScene,this.camera);}}
  this.blit(this.sceneTarget.texture,null,{invert:state.invert,transparent:state.transparent});return {sw,sh,draws:this.renderer.info.render.calls};}
 }
 function smooth(a,b,x){const t=clamp((x-a)/(b-a));return t*t*(3-2*t);}function awaitlessReveal(t,r){return t-(1-r)*Math.sin(2*Math.PI*t)/(2*Math.PI);}
