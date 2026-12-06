@@ -49,6 +49,15 @@ function events(){
  for(const [id,key] of [['jing','jing']])$(id).onclick=async()=>{audio[key]=!audio[key];$(id).setAttribute('aria-pressed',audio[key]);audio.updateGains();if(!audio.ctx){try{await audio.unlock();$('audio-start').textContent='Sound enabled';}catch(e){announce(e.message,true);}}};
  $('volume').oninput=e=>{audio.volume=Number(e.target.value);audio.updateGains();};
  addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&e.shiftKey&&e.code==='KeyE'){e.preventDefault();if(!e.repeat)toggleExport();return;}if(blocked())return;if(shortcut(e.code)){e.preventDefault();const el=document.activeElement;if(el instanceof HTMLElement&&el!==document.body)el.blur();}if(e.repeat)return;held.add(e.code);if(e.code==='Space')tap();if(e.code==='ArrowRight'||e.code==='ArrowLeft'){loop.stepMeter(e.code==='ArrowRight'?1:-1,now());repeatAt=now()+.45;}if(e.code==='ArrowUp')setInvert(true);if(e.code==='ArrowDown')setInvert(false);if(e.code==='KeyR')view.frameCamera(shared?.display(now())??loop,state,now());});addEventListener('keyup',e=>{held.delete(e.code);if(!blocked()&&e.code==='Space')e.preventDefault();});
+ // 1.5.0: on-screen arrow keys beside Tap rhythm. Up/Down set invert; Left/Right step the meter
+ // and, held down, repeat like the keyboard arrows (.45 s, then every .18 s). Real key presses light them up.
+ const keyButton={ArrowUp:'key-up',ArrowDown:'key-down',ArrowLeft:'key-left',ArrowRight:'key-right'};
+ $('key-up').onclick=()=>setInvert(true);$('key-down').onclick=()=>setInvert(false);
+ for(const code of ['ArrowLeft','ArrowRight']){const b=$(keyButton[code]),step=()=>loop.stepMeter(code==='ArrowRight'?1:-1,now());
+  b.addEventListener('pointerdown',e=>{if(e.button!==0)return;b.setPointerCapture?.(e.pointerId);held.add(code);step();repeatAt=now()+.45;});
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>held.delete(code));
+  b.addEventListener('click',e=>{if(e.detail===0)step();});}
+ addEventListener('keydown',e=>{if(keyButton[e.code]&&!blocked())$(keyButton[e.code]).classList.add('pressed');});addEventListener('keyup',e=>{if(keyButton[e.code])$(keyButton[e.code]).classList.remove('pressed');});addEventListener('blur',()=>{for(const id of Object.values(keyButton))$(id).classList.remove('pressed');});
  // A mouse click must not leave focus on a button: Space would press it again.
  addEventListener('click',e=>{const b=e.target.closest?.('button');if(b&&e.detail>0)b.blur();});addEventListener('blur',()=>held.clear());
  $('stage').addEventListener('pointerdown',()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();});
