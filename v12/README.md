@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.5.0)
+# RhythmicVisual v12 — Web (1.5.1)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -21,7 +21,7 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 - **첫 화면**: 공유 갤러리를 먼저 불러온 뒤 첫 프레임을 그립니다. 접속하자마자 지금까지의 히스토리가 보이고, 기본 리듬이 잠깐 그려졌다가 바뀌는 일이 없습니다. 4초 안에 갤러리를 못 받으면(오프라인) 로컬 루프로 시작합니다.
 - **시작 박자**: 마지막 사용자가 선택한 박자(`lastMeter`)로 시작합니다. 인덱스에 없으면 맨 앞 묶음의 박자, 그것도 없으면 12/3.
 - **박자 순서**: 분자(소박 합산) 내림차순, 같으면 분모가 큰 것부터 — 40/4, 40/2, 24/3, 24/2, 20/2, 16/4, 12/3, 8/4, 6/3, 4/4. 다이얼·메뉴·좌우 화살표가 이 순서를 따릅니다. 저장된 기록의 박자 번호는 바꾸지 않았습니다.
-- **기본값**: white brightness 0.3 · spectrum opacity 0.05 · spread 250 · softness 1 · resolution 0.2 · Horizontal Interval 3 · Depth Interval 0.3 · (P.y −5).
+- **기본값**: white brightness 0.3 · spectrum opacity 0.02 · spread 250 · softness 1 · resolution 0.2 · Horizontal Interval 3 · Depth Interval 0.3 · (P.y −5).
 - **관객이 바꿀 수 없는 값**: spectrum resolution과 P.y는 패널에 없습니다(기본값 고정). P.x는 **Horizontal Interval**, P.z는 **Depth Interval**로 이름을 바꿨습니다.
 - **Tap rhythm (Space)**: 화면 가운데 아래. 카메라가 커브 전체를 가로 중앙에 두므로 버튼과 커브의 중심축이 같습니다.
 - **History hide / History visible**: 버튼 이름이 누르면 할 일을 나타냅니다. 히스토리가 보일 때는 History hide(누르면 숨김), 숨겨져 있을 때는 History visible(누르면 다시 보임). Hide depth history 버튼은 없습니다.
@@ -48,6 +48,10 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 `npm test`(단위 22개), `npm run test:ripple`(`PROD_SIM=1 npm run dev`로 띄운 실제 배포와 비슷한 조건—CDN 캐시, 1.4초 Blob 읽기, 네트워크 지연, 서버 시계 차이—에서 90초 동안 큰 원이 한 번도 튀지 않는지)와 `tests/browser.mjs`, `tests/stress-browser.mjs`, `tests/keys-browser.mjs`(1.5.0 패널 이름·Rhythm 패널·하단 화살표 키·한글 안내·휴대폰 배치)(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
 
 ## 변경 기록
+
+### v12 1.5.1 (2026-12-10)
+
+- spectrum opacity 기본값 0.05 → 0.02.
 
 ### v12 1.5.0 (2026-12-06)
 

@@ -4,8 +4,8 @@ import * as T from 'three';import {Loop,meters,meterOrder,meterPosition,defaults
 const $=id=>document.getElementById(id),now=()=>performance.now()/1000;
 // v12 defaults. Layout is SHIFT RIGHT, light is RAINBOW, spectrum is Area: Alternating.
 // 1.4.0: brightness .3, opacity .05, resolution .2 (no longer on the panel), P.z (Depth Interval) .3;
-// P.y keeps -5 but is no longer on the panel.
-export const state={brightness:.3,opacity:.05,spread:250,softness:1,resolution:.2,px:3,py:-5,pz:.3,history:true,random:false,colorSeed:0,invert:true,ortho:false};
+// P.y keeps -5 but is no longer on the panel. 1.5.1: spectrum opacity .02.
+export const state={brightness:.3,opacity:.02,spread:250,softness:1,resolution:.2,px:3,py:-5,pz:.3,history:true,random:false,colorSeed:0,invert:true,ortho:false};
 // Load the shared history before the first frame, so a visit opens on everyone's curves
 // (never a local default drawing that is then replaced) and on the last chosen meter.
 const initial=await preloadGallery();
