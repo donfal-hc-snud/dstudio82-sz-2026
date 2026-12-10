@@ -1,4 +1,4 @@
-# RhythmicVisual v12-lite (2.0.2)
+# RhythmicVisual v12-lite (2.0.3)
 
 12/3 박자의 리듬 커브 7개를 v12의 드로잉 방식으로 **동시에, 위에서 아래로**, 투명한 화면 한가운데에 그립니다.
 배포: rhythm-visualiser-lite.vercel.app. (v12-lite 1.x의 공유 갤러리·조작 패널 버전을 대체했습니다. 1.x는 Git 기록에 남아 있습니다.)
@@ -8,7 +8,7 @@
 - 리듬(앞에서 뒤로, Z 방향 0.8 간격): `3 3 3 3` · `4 4 4` · `5 3 4` · `2 6 4` · `1 5 5 1` · `3 3 2 2 2` · `2 4 1 5`.
   시작 방향은 왼쪽, 오른쪽, 왼쪽 … 으로 번갈아 바뀝니다.
 - 리샘플: Houdini 커브(12박 커브에 154점)의 간격을 따라 점 간격 약 0.123, 커브당 153–155점(최대 160).
-- 파라미터: white brightness 0.3, spectrum opacity 0.0333, spread 280, softness 1, resolution 0.1,
+- 파라미터: white brightness 0.3, spectrum opacity 0(2.0.3부터 분산광 없이 커브만), spread 280, softness 1, resolution 0.1,
   레인보우 빛, Area: Alternating, 원근 카메라. 커브 렌더 해상도는 창 크기를 따르되 최대 960 × 540
   (12/3 표기는 HTML 벡터 글꼴이라 언제나 선명).
 - 커브 색: 커브마다 완전한 랜덤 컬러에 0.8을 곱한 약간 어두운 색. 박자 주기 기준으로 3회 유지 →
