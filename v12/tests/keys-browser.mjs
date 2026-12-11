@@ -23,9 +23,17 @@ try{
  assert.ok(!(await page.locator('#key-right').evaluate(e=>e.classList.contains('pressed'))));
  await page.waitForTimeout(1500);await page.screenshot({path:`${os.tmpdir()}/v12-1.5-desktop.png`});
  const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});m.on('pageerror',e=>errors.push(e.message));
- await m.goto(base);await m.waitForFunction(()=>window.rhythmic?.frame>20);await m.locator('#ui-toggle').click();
+ await m.goto(base);await m.waitForFunction(()=>window.rhythmic?.frame>20);
+ // 1.5.2: phone opens with UI hidden, but Tap and arrow keys stay usable.
+ assert.ok(await m.evaluate(()=>document.body.classList.contains('controls-hidden')));assert.equal(await m.locator('.panel.left').isVisible(),false);
+ for(const id of ['#tap','#key-up','#key-down','#key-left','#key-right'])assert.ok(await m.locator(id).isVisible(),id+' visible while hidden');
+ await m.locator('#key-down').tap();assert.equal(await m.evaluate(()=>rhythmic.state.invert),false);await m.locator('#key-up').tap();
+ await m.locator('#tap').tap();
+ await m.locator('#ui-toggle').click();
  const [mt,mi,mm]=await Promise.all(['#tap','#keys-invert','#keys-meter'].map(id=>m.locator(id).boundingBox()));
  assert.ok(mi.x>=0&&mi.x+mi.width<=mt.x&&mm.x>=mt.x+mt.width&&mm.x+mm.width<=390,'mobile fits '+JSON.stringify([mi,mt,mm]));
  assert.equal(await m.locator('#tap-note').isVisible(),false);await m.screenshot({path:`${os.tmpdir()}/v12-1.5-mobile.png`});
- assert.deepEqual(errors,[]);console.log('PASS 1.5.0 layout');
+ assert.deepEqual(errors,[]);// desktop Hide UI still hides everything
+ await page.locator('#ui-toggle').click();for(const id of ['#tap','#keys-invert','#keys-meter'])assert.equal(await page.locator(id).isVisible(),false,id+' hidden on desktop');
+ console.log('PASS 1.5.2 layout');
 }finally{await browser.close();}

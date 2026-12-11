@@ -41,4 +41,6 @@ body.inverted #tap-note{color:#414141}
 body.controls-hidden .key-group,body.controls-hidden #tap-note{display:none}
 @media (max-width:1200px){#tap-note{display:none}}
 /* Phones: no captions; Tap narrows so both arrow pairs still fit beside it. */
-@media (max-width:650px){.key-caption{display:none}#tap{width:min(220px,calc(100vw - 168px))}#keys-invert{right:calc(50% + min(110px,50vw - 84px) + 4px)}#keys-meter{left:calc(50% + min(110px,50vw - 84px) + 4px)}}
+@media (max-width:650px){.key-caption{display:none}#tap{width:min(220px,calc(100vw - 168px))}#keys-invert{right:calc(50% + min(110px,50vw - 84px) + 4px)}#keys-meter{left:calc(50% + min(110px,50vw - 84px) + 4px)}
+ /* 1.5.2: on phones Hide UI hides only the panels; Tap and the arrow keys stay. */
+ body.controls-hidden #tap{display:block}body.controls-hidden .key-group{display:flex}}

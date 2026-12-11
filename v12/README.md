@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.5.1)
+# RhythmicVisual v12 — Web (1.5.2)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -48,6 +48,9 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 `npm test`(단위 22개), `npm run test:ripple`(`PROD_SIM=1 npm run dev`로 띄운 실제 배포와 비슷한 조건—CDN 캐시, 1.4초 Blob 읽기, 네트워크 지연, 서버 시계 차이—에서 90초 동안 큰 원이 한 번도 튀지 않는지)와 `tests/browser.mjs`, `tests/stress-browser.mjs`, `tests/keys-browser.mjs`(1.5.0 패널 이름·Rhythm 패널·하단 화살표 키·한글 안내·휴대폰 배치)(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
 
 ## 변경 기록
+
+### v12 1.5.2 (2026-12-11)
+- 휴대폰(화면 폭 650px 이하)에서는 Hide UI를 눌러도 Tap rhythm(스페이스) 버튼과 상하좌우 화살표 버튼은 계속 보입니다. 패널만 숨겨집니다. 데스크톱의 Hide UI는 그대로 모두 숨깁니다.
 
 ### v12 1.5.1 (2026-12-10)
 
