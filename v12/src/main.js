@@ -1,18 +1,20 @@
 import {setupOFControls,paintMeter} from './of-controls.js';
 import {SharedGallery,preloadGallery,lastMeter} from './shared.js';
-import * as T from 'three';import {Loop,meters,meterOrder,meterPosition,defaults,layerViews,clamp} from './model.js';import {View} from './renderer.js';import {makeSvg,downloadSvg} from './export.js';import {AudioEngine} from './audio.js';
+import * as T from 'three';import {Loop,meters,meterOrder,meterPosition,defaults,layerViews,clamp,generate} from './model.js';import {View} from './renderer.js';import {makeSvg,downloadSvg} from './export.js';import {AudioEngine} from './audio.js';
 const $=id=>document.getElementById(id),now=()=>performance.now()/1000;
 // v12 defaults. Layout is SHIFT RIGHT, light is RAINBOW, spectrum is Area: Alternating.
 // 1.4.0: brightness .3, opacity .05, resolution .2 (no longer on the panel), P.z (Depth Interval) .3;
-// P.y keeps -5 but is no longer on the panel. 1.5.1: spectrum opacity .02.
-export const state={brightness:.3,opacity:.02,spread:250,softness:1,resolution:.2,px:3,py:-5,pz:.3,history:true,random:false,colorSeed:0,invert:true,ortho:false};
+// P.y keeps -5 but is no longer on the panel. 1.5.1: spectrum opacity .02. 1.6.0: .03.
+export const state={brightness:.3,opacity:.03,spread:250,softness:1,resolution:.2,px:3,py:-5,pz:.3,history:true,random:false,colorSeed:0,invert:true,ortho:false};
 // Load the shared history before the first frame, so a visit opens on everyone's curves
 // (never a local default drawing that is then replaced) and on the last chosen meter.
 const initial=await preloadGallery();
 const loop=new Loop(now(),Math.random,lastMeter(initial.gallery)??defaults.meter);let view,lastFigure=loop.figureId,lastRevision=loop.revision,frame=0,lastStats=0,held=new Set(),repeatAt=0,recordingText='',completeInk=null,completeTime=null,stopped=false;const labelCanvas=$('labels'),ink=labelCanvas.getContext('2d');
 const announce=(text,error=false)=>{$('input-status').textContent=text;$('input-status').classList.toggle('invalid',error);};
 let shared;
-const audio=new AudioEngine(t=>shared?.display(t)??loop,text=>announce(text,true));// Text entry and menus own the keyboard. Buttons and sliders never swallow the global shortcuts.
+const audio=new AudioEngine(t=>shared?.display(t)??loop,text=>announce(text,true));
+// 1.6.0: the jeongju plays the queued rhythm (or a queued meter's default rhythm) from its boundary on.
+let upcomingMeter=null;audio.upcoming=()=>{const p=loop.pending,m=loop.pendingMeter;if(m&&(!p||m.time<=p.time)){if(upcomingMeter?.index!==m.index||upcomingMeter.time!==m.time)upcomingMeter={index:m.index,time:m.time,active:generate({...loop.active.settings,meter:m.index,rhythm:''})};return upcomingMeter;}return p?{time:p.time,active:p.geometry}:null;};// Text entry and menus own the keyboard. Buttons and sliders never swallow the global shortcuts.
 const textEntry=el=>!!el&&(el.isContentEditable||el.tagName==='TEXTAREA'||el.tagName==='SELECT'||(el.tagName==='INPUT'&&!['range','button','checkbox','radio'].includes(el.type)));
 const blocked=()=>textEntry(document.activeElement);
 const shortcut=code=>['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(code);
@@ -45,9 +47,9 @@ function events(){
  $('camera-mode').onclick=()=>{state.ortho=!state.ortho;view.setProjection(state.ortho);$('camera-mode').querySelector('span').textContent=state.ortho?'ORTHOGRAPHIC':'PERSPECTIVE';};
  $('orthographic-export').onclick=()=>exportSvg(false);$('perspective-export').onclick=()=>exportSvg(true);
  $('ui-toggle').onclick=()=>{const hidden=document.body.classList.toggle('controls-hidden');$('ui-toggle').setAttribute('aria-expanded',!hidden);$('ui-toggle').textContent=hidden?'Show UI':'Hide UI';};
- $('audio-start').onclick=async()=>{try{$('audio-start').disabled=true;$('audio-start').textContent='Loading sounds…';await audio.unlock();$('audio-start').textContent='Sound enabled';$('audio-note').textContent='音 · The jing sounds with each new ripple.';}catch(e){$('audio-start').textContent='Retry audio';announce(e.message,true);}finally{$('audio-start').disabled=false;}};
- for(const [id,key] of [['jing','jing']])$(id).onclick=async()=>{audio[key]=!audio[key];$(id).setAttribute('aria-pressed',audio[key]);audio.updateGains();if(!audio.ctx){try{await audio.unlock();$('audio-start').textContent='Sound enabled';}catch(e){announce(e.message,true);}}};
- $('volume').oninput=e=>{audio.volume=Number(e.target.value);audio.updateGains();};
+ $('audio-start').onclick=async()=>{try{$('audio-start').disabled=true;$('audio-start').textContent='Loading sounds…';await audio.unlock();$('audio-start').textContent='Sound enabled';$('audio-note').textContent='音 · Jing on each new ripple, jeongju on every interval.';}catch(e){$('audio-start').textContent='Retry audio';announce(e.message,true);}finally{$('audio-start').disabled=false;}};
+ for(const [id,key] of [['jing','jing'],['jeongju','jeongju']])$(id).onclick=async()=>{audio[key]=!audio[key];$(id).setAttribute('aria-pressed',audio[key]);audio.updateGains();if(!audio.ctx){try{await audio.unlock();$('audio-start').textContent='Sound enabled';}catch(e){announce(e.message,true);}}};
+ $('volume').oninput=e=>{audio.volume=Number(e.target.value);audio.updateGains();};$('jeongju-volume').oninput=e=>{audio.jeongjuVolume=Number(e.target.value);audio.updateGains();};
  addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&e.shiftKey&&e.code==='KeyE'){e.preventDefault();if(!e.repeat)toggleExport();return;}if(blocked())return;if(shortcut(e.code)){e.preventDefault();const el=document.activeElement;if(el instanceof HTMLElement&&el!==document.body)el.blur();}if(e.repeat)return;held.add(e.code);if(e.code==='Space')tap();if(e.code==='ArrowRight'||e.code==='ArrowLeft'){loop.stepMeter(e.code==='ArrowRight'?1:-1,now());repeatAt=now()+.45;}if(e.code==='ArrowUp')setInvert(true);if(e.code==='ArrowDown')setInvert(false);if(e.code==='KeyR')view.frameCamera(shared?.display(now())??loop,state,now());});addEventListener('keyup',e=>{held.delete(e.code);if(!blocked()&&e.code==='Space')e.preventDefault();});
  // 1.5.0: on-screen arrow keys beside Tap rhythm. Up/Down set invert; Left/Right step the meter
  // and, held down, repeat like the keyboard arrows (.45 s, then every .18 s). Real key presses light them up.
