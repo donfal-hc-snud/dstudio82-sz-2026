@@ -2,7 +2,8 @@ import http from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { meters } from '../src/model.js';
-import { appendTrace, clearGallery, emptyGallery, normalizeRhythm } from '../src/shared-model.js';
+import { appendTrace, clearGallery, emptyGallery, normalizeRhythm, normalizeView, setView } from '../src/shared-model.js';
+export const viewArchive = [];
 
 const dist = process.argv.includes('--dist');
 const base = path.resolve(dist ? 'dist' : '.');
@@ -39,8 +40,16 @@ async function api(req, res) {
   for await (const chunk of req) { body += chunk; if (body.length > 12000) return json(res, 400, { error: 'Input too large.' }); }
   try {
     const input = JSON.parse(body), s = input.settings;
+    if (input.kind === 'view') {
+      const view = normalizeView(input.view);
+      if (!view) throw new Error('Invalid panel values.');
+      const at = Number.isFinite(input.changedAt) ? Math.min(input.changedAt, Date.now() + skew) : Date.now() + skew;
+      viewArchive.push({ at, view });
+      gallery = setView(gallery, view, at);
+      return json(res, 200, gallery);
+    }
     if (!/^[0-9a-f-]{36}$/.test(input.id) || !s || !meters[s.meter] || (s.helix !== undefined && typeof s.helix !== 'boolean') || typeof s.startRight !== 'boolean') throw new Error('Invalid curve settings.');
-    gallery = appendTrace(gallery, { id: input.id, createdAt: Date.now(), settings: { meter: s.meter, rhythm: normalizeRhythm(s.rhythm ?? '', s.meter), helix: false, startRight: s.startRight } });
+    gallery = appendTrace(gallery, { id: input.id, createdAt: Date.now(), settings: { meter: s.meter, rhythm: normalizeRhythm(s.rhythm ?? '', s.meter), helix: false, startRight: s.startRight }, ...(normalizeView(input.view) ? { view: normalizeView(input.view) } : {}) });
     return json(res, 200, gallery);
   } catch (error) { return json(res, 400, { error: error.message }); }
 }

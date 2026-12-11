@@ -177,3 +177,19 @@ test('own rhythm under a remote curve starts on that curve\'s boundary (no cut r
   assert.ok(Math.abs(loop.cyclePhase(5.31) - .01) < 1e-9);
   assert.equal(loop.nextBoundary(6), 9.3);
 });
+
+// 1.7.0: panel values kept for the next visit; newest save wins; All clear keeps them; curves carry them.
+test('panel values: normalized, newest wins, kept by All clear, archived with curves', async () => {
+  const { normalizeView, setView, clearGallery } = await import('../src/shared-model.js');
+  assert.deepEqual(normalizeView({ brightness: 9, opacity: .03, spread: -4, invert: false, ortho: 'yes', colorSeed: 1.5, extra: 1 }), { brightness: 3, opacity: .03, spread: 0, invert: false });
+  assert.equal(normalizeView({}), null);assert.equal(normalizeView('x'), null);
+  let g = emptyGallery();
+  g = setView(g, { opacity: .1 }, 100);
+  g = setView(g, { opacity: .2 }, 200);
+  assert.equal(setView(g, { opacity: .9 }, 150), g, 'an older save never replaces a newer one');
+  assert.deepEqual(g.view, { opacity: .2, at: 200 });
+  g = appendTrace(g, { id: 'a', createdAt: 1, settings: { meter: 1, rhythm: '', helix: false, startRight: true }, view: { opacity: .2 } });
+  assert.deepEqual(g.figures[0].traces[0].view, { opacity: .2 });
+  const cleared = clearGallery(g);
+  assert.deepEqual(cleared.view, g.view);assert.equal(cleared.figures.length, 0);
+});

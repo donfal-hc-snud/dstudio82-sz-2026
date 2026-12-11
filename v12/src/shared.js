@@ -1,6 +1,10 @@
 import { galleryLoop, emptyGallery, appendTrace } from './shared-model.js';
 
-const queueKey = 'rhythm-gallery-pending-v1';
+const queueKey = 'rhythm-gallery-pending-v1', viewKey = 'rhythm-view-last-v1';
+
+// 1.7.0: the last panel values seen or chosen on this browser, for an offline start.
+export function localView() { try { return JSON.parse(localStorage.getItem(viewKey) || 'null'); } catch { return null; } }
+export function rememberView(view) { try { localStorage.setItem(viewKey, JSON.stringify(view)); } catch { /* private mode */ } }
 
 // The meter chosen last by any visitor; a new visit starts on it.
 export const lastMeter = gallery => gallery?.lastMeter ?? gallery?.figures?.[0]?.meter ?? gallery?.figures?.[0]?.traces?.[0]?.settings?.meter;
@@ -56,7 +60,9 @@ export class SharedGallery {
   }
   publish(settings) {
     // createdAt is only used for the optimistic view; the server stamps its own time.
-    const trace = { id: crypto.randomUUID(), createdAt: Date.now() + this.clockOffset, settings: { ...settings } };
+    // 1.7.0: the curve is archived together with the panel values it is drawn with.
+    const view = this.currentView?.();
+    const trace = { id: crypto.randomUUID(), createdAt: Date.now() + this.clockOffset, settings: { ...settings }, ...(view ? { view } : {}) };
     this.ownedIds.add(trace.id);
     this.loop.sharedTraceId = trace.id;
     this.queue.push(trace);
@@ -90,7 +96,32 @@ export class SharedGallery {
     this.gallery = gallery;
     if (firstRestore) this.onRestore();
   }
+  // 1.7.0: panel values to keep for the next visit (last save wins on the server).
+  // changedAt: when the visitor made the change, in server time; the latest change wins.
+  saveView(view, changedAt = Date.now() + this.clockOffset) {
+    this.pendingView = view;
+    this.pendingViewAt = changedAt;
+    if (this.busy) this.again = true;
+    else this.sync();
+  }
+  async flushView() {
+    const view = this.pendingView;
+    if (!view) return;
+    const sent = Date.now();
+    let response;
+    try {
+      response = await fetch('/api/traces', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'view', view, changedAt: this.pendingViewAt }) });
+    } catch { throw new Error('Save pending · offline · retrying'); }
+    if (permanent(response.status)) { if (this.pendingView === view) this.pendingView = null; return; }
+    if (!response.ok) throw new Error('Save pending · retrying');
+    this.clock(response, sent, Date.now());
+    this.accept(await response.json());
+    if (this.pendingView === view) this.pendingView = null;
+  }
   async flush() {
+    // A delayed panel-value save never holds back the curves.
+    let viewError = null;
+    try { await this.flushView(); } catch (error) { viewError = error; }
     while (this.queue.length) {
       const trace = this.queue[0];
       const sent = Date.now();
@@ -112,6 +143,7 @@ export class SharedGallery {
       this.queue.shift();
       this.remember();
     }
+    if (viewError) throw viewError;
   }
   async sync() {
     if (this.busy || document.hidden) return;
@@ -121,7 +153,7 @@ export class SharedGallery {
       do {
         this.again = false;
         try { await this.flush(); } catch (error) { saveError = error; }
-      } while (this.again && !saveError);
+      } while ((this.again || this.pendingView) && !saveError);
       // Always read the gallery, even while a save is still pending.
       const sent = Date.now();
       const response = await fetch('/api/traces');

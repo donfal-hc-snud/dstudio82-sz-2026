@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.6.0)
+# RhythmicVisual v12 — Web (1.7.0)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -21,7 +21,9 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 - **첫 화면**: 공유 갤러리를 먼저 불러온 뒤 첫 프레임을 그립니다. 접속하자마자 지금까지의 히스토리가 보이고, 기본 리듬이 잠깐 그려졌다가 바뀌는 일이 없습니다. 4초 안에 갤러리를 못 받으면(오프라인) 로컬 루프로 시작합니다.
 - **시작 박자**: 마지막 사용자가 선택한 박자(`lastMeter`)로 시작합니다. 인덱스에 없으면 맨 앞 묶음의 박자, 그것도 없으면 12/3.
 - **박자 순서**: 분자(소박 합산) 내림차순, 같으면 분모가 큰 것부터 — 40/4, 40/2, 24/3, 24/2, 20/2, 16/4, 12/3, 8/4, 6/3, 4/4. 다이얼·메뉴·좌우 화살표가 이 순서를 따릅니다. 저장된 기록의 박자 번호는 바꾸지 않았습니다.
-- **기본값**: white brightness 0.3 · spectrum opacity 0.03 · spread 250 · softness 1 · resolution 0.2 · Horizontal Interval 3 · Depth Interval 0.3 · (P.y −5).
+- **마지막 값 유지 (1.7.0)**: 방문할 때 기본값이 아니라 **마지막 관객이 정한 값**으로 열립니다. 대상: white brightness · spectrum opacity · spread · softness · Horizontal Interval · Depth Interval · History hide/visible · Curve colors(WHITE/RANDOM, 색 시드 포함) · Invert · Camera(PERSPECTIVE/ORTHOGRAPHIC). 바꾸는 즉시 이 브라우저에 기억되고 0.6초 뒤 서버에 저장됩니다. 여러 명이 동시에 바꾸면 **가장 늦게 바꾼 값**(서버 시각 기준)이 남고, 저장된 값은 모두 `archive/views/`에 영구 보관됩니다. 각 커브도 그려질 때의 값과 함께 `archive/`에 보관됩니다. All clear 뒤에도 값은 유지됩니다(Invert는 All clear 규칙대로 ON). 소리 볼륨·ON/OFF는 듣는 사람마다 달라 저장하지 않습니다. 서버에 연결되지 않으면 이 브라우저가 마지막으로 본 값으로 열립니다. 히스토리는 그대로 8 × 8입니다.
+- **박자 라벨 색 (1.7.0)**: 커브 위 박자 숫자(예: 12/3)는 검은 배경(Invert OFF)에서 흰색, 흰 배경(Invert ON)에서 검은색으로 고정됩니다. 아래 빛에 따라 바뀌지 않습니다.
+- **처음 값(저장된 값이 하나도 없을 때)**: white brightness 0.3 · spectrum opacity 0.03 · spread 250 · softness 1 · resolution 0.2 · Horizontal Interval 3 · Depth Interval 0.3 · (P.y −5).
 - **관객이 바꿀 수 없는 값**: spectrum resolution과 P.y는 패널에 없습니다(기본값 고정). P.x는 **Horizontal Interval**, P.z는 **Depth Interval**로 이름을 바꿨습니다.
 - **Tap rhythm (Space)**: 화면 가운데 아래. 카메라가 커브 전체를 가로 중앙에 두므로 버튼과 커브의 중심축이 같습니다.
 - **History hide / History visible**: 버튼 이름이 누르면 할 일을 나타냅니다. 히스토리가 보일 때는 History hide(누르면 숨김), 숨겨져 있을 때는 History visible(누르면 다시 보임). Hide depth history 버튼은 없습니다.
@@ -49,9 +51,13 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 
 ## 검증
 
-`npm test`(단위 25개), `npm run test:ripple`(`PROD_SIM=1 npm run dev`로 띄운 실제 배포와 비슷한 조건—CDN 캐시, 1.4초 Blob 읽기, 네트워크 지연, 서버 시계 차이—에서 90초 동안 큰 원이 한 번도 튀지 않는지)와 `tests/browser.mjs`, `tests/stress-browser.mjs`, `tests/keys-browser.mjs`(1.5.0 패널 이름·Rhythm 패널·하단 화살표 키·한글 안내·휴대폰 배치)(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
+`npm test`(단위 26개), `npm run test:view`(두 관객: 마지막 값으로 열림, 동시 변경 시 늦은 값이 남음, 커브마다 값 보관, 라벨 색), `npm run test:ripple`(`PROD_SIM=1 npm run dev`로 띄운 실제 배포와 비슷한 조건—CDN 캐시, 1.4초 Blob 읽기, 네트워크 지연, 서버 시계 차이—에서 90초 동안 큰 원이 한 번도 튀지 않는지)와 `tests/browser.mjs`, `tests/stress-browser.mjs`, `tests/keys-browser.mjs`(1.5.0 패널 이름·Rhythm 패널·하단 화살표 키·한글 안내·휴대폰 배치)(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
 
 ## 변경 기록
+
+### v12 1.7.0 (2026-12-11)
+- 기본값 대신 마지막 관객이 정한 패널 값으로 열림(서버 저장, 동시 접속 시 가장 늦은 변경이 남음, 모든 저장값과 커브별 값 영구 보관, 오프라인이면 이 브라우저의 마지막 값). 히스토리 8 × 8 유지.
+- 박자 라벨 색 고정: 검은 배경 흰색, 흰 배경 검은색.
 
 ### v12 1.6.0 (2026-12-11)
 - 소리를 openFrameworks of_v12와 통일: 징은 루프마다 파일 끝까지 울리고(겹침), 정주 3종을 리듬 간격마다 서로 다르게 울립니다. 어떤 소리도 중간에 끊지 않습니다. jeongju volume 슬라이더와 정주 ON/OFF 버튼 추가, 두 소리를 합쳐 소프트 리미터 적용. OFF는 새 타격만 멈춥니다.

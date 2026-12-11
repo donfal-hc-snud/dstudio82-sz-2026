@@ -1,5 +1,5 @@
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
-import { appendTrace, clearGallery, emptyGallery } from '../src/shared-model.js';
+import { appendTrace, clearGallery, emptyGallery, setView } from '../src/shared-model.js';
 
 const prefix = process.env.VERCEL_ENV === 'preview' ? 'preview/' : '';
 const indexPath = `${prefix}gallery/index.json`;
@@ -36,6 +36,15 @@ async function updateIndex(change) {
 
 export async function clearShared() {
   return updateIndex(clearGallery);
+}
+
+// 1.7.0: panel values. Every save is archived for good (archive/views/), and the index keeps the
+// latest change for the next visit. Concurrent visitors retry against the new index like saveTrace.
+export async function saveView(view, changedAt) {
+  // When the visitor changed it (server time, sent by the browser), never later than now.
+  const at = Number.isFinite(changedAt) ? Math.min(changedAt, Date.now()) : Date.now();
+  await put(`${prefix}archive/views/${at}-${Math.random().toString(36).slice(2, 10)}.json`, JSON.stringify({ at, view }), options);
+  return updateIndex(gallery => setView(gallery, view, at));
 }
 
 export async function saveTrace(input) {

@@ -16,8 +16,8 @@ try{
  assert.equal(await page.locator('#jeongju-row .volume-control span').textContent(),'jeongju volume');
  await page.locator('#audio-start').click();await page.waitForFunction(()=>rhythmic.audio.available.length===3&&rhythmic.audio.ctx.state==='running',{timeout:20000});
  // Draw a curve with mixed intervals (5 3 4 ... adding up to the meter) so the screen is not empty.
- await page.evaluate(()=>{const total=rhythmic.loop.active.total,v=[];let sum=0,i=0;while(sum<total){const n=Math.min([5,3,4][i++%3],total-sum);v.push(n);sum+=n;}document.getElementById('rhythm').value=v.join(' ');rhythmic.apply();});
- await page.waitForFunction(()=>{const d=rhythmic.shared.display(rhythmic.now());return !d.empty&&d.active.curves.length>1&&rhythmic.audio.scheduled.length>0;},{timeout:30000});
+ await page.evaluate(()=>{const total=rhythmic.loop.active.total,v=[],pattern=total<=6?[3,1,2]:[5,3,4];let sum=0,i=0;while(sum<total){const n=Math.min(pattern[i++%3],total-sum);v.push(n);sum+=n;}document.getElementById('rhythm').value=v.join(' ');rhythmic.apply();});
+ await page.waitForFunction(()=>{const d=rhythmic.shared.display(rhythmic.now());return !d.empty&&d.active.curves.length>1&&rhythmic.audio.scheduled.length>0;},{timeout:30000}).catch(async e=>{console.log(await page.evaluate(()=>{const d=rhythmic.shared.display(rhythmic.now());return JSON.stringify({empty:d.empty,n:d.active.curves.length,v:d.active.values,s:rhythmic.audio.scheduled.length,st:rhythmic.audio.ctx?.state,av:rhythmic.audio.available,arm:rhythmic.audio.armTime,t:rhythmic.now(),ep:d.epoch,du:d.duration});}));throw e;});
  // Collect strikes for one loop and a bit and check them against the curve on screen.
  const seen=await page.evaluate(async()=>{const out=new Map();const t0=performance.now(),span=Math.min(30000,1000*(2*rhythmic.shared.display(rhythmic.now()).duration+1));while(performance.now()-t0<span){const t=rhythmic.now(),d=rhythmic.shared.display(t);
    for(const s of rhythmic.audio.scheduled){const key=s.kind+s.at.toFixed(3);if(out.has(key))continue;const k=Math.floor((s.at-d.epoch+.03)/d.duration),base=d.epoch+k*d.duration;
@@ -37,7 +37,6 @@ try{
  // Volumes are separate.
  await page.locator('#jeongju-volume').evaluate(e=>{e.value='0.25';e.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.deepEqual(await page.evaluate(()=>[rhythmic.audio.volume,rhythmic.audio.jeongjuVolume,+rhythmic.audio.jeongjuGain.gain.value.toFixed(4)]),[1,.25,.1]);
- assert.equal(await page.evaluate(()=>rhythmic.state.opacity),.03);
  await page.screenshot({path:`${os.tmpdir()}/v12-1.6-sound.png`});
  assert.deepEqual(errors,[]);console.log('PASS 1.6.0 sound',JSON.stringify({jing:jing.length,jeongju:jj.length,sounds:jj.map(s=>s.sound).join(''),names:await page.evaluate(()=>rhythmic.audio.frontNames())}));
 }finally{await browser.close();}

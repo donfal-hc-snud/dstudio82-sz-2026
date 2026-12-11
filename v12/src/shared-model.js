@@ -1,5 +1,26 @@
 import { generate, parseRhythm, meters } from './model.js';
 
+// 1.7.0: the panel values chosen last by any visitor (no defaults on a new visit).
+// Spectrum resolution and P.y are fixed and not stored. Sound volumes stay per listener.
+export const viewRanges = { brightness: [0, 3], opacity: [0, 1], spread: [0, 1200], softness: [0, 1], px: [0, 40], pz: [0, 20] };
+export const viewFlags = ['history', 'random', 'invert', 'ortho'];
+export function normalizeView(input) {
+  if (!input || typeof input !== 'object') return null;
+  const view = {};
+  for (const [key, [min, max]] of Object.entries(viewRanges)) {
+    const value = Number(input[key]);
+    if (input[key] !== undefined && input[key] !== null && Number.isFinite(value)) view[key] = Math.min(max, Math.max(min, value));
+  }
+  for (const key of viewFlags) if (typeof input[key] === 'boolean') view[key] = input[key];
+  if (Number.isInteger(input.colorSeed) && input.colorSeed >= 0 && input.colorSeed < 2 ** 32) view.colorSeed = input.colorSeed;
+  return Object.keys(view).length ? view : null;
+}
+// The latest change wins (when the visitor made it, in server time), whatever order the saves arrive in.
+export function setView(gallery, view, at) {
+  if (!view || (gallery.view?.at ?? -Infinity) > at) return gallery;
+  return { ...structuredClone(gallery), view: { ...view, at } };
+}
+
 export const emptyGallery = () => ({ version: 1, sequence: 0, figures: [], recentIds: [] });
 
 // One canonical spelling per rhythm, so stored text never carries extra whitespace.
@@ -38,6 +59,7 @@ export function clearGallery(gallery) {
   next.sequence++;
   next.lastMeter = gallery.lastMeter ?? gallery.figures[0]?.meter;
   next.figures = [];
+  // The panel values (gallery.view) are kept: the next visit opens with them.
   next.clears = (gallery.clears ?? 0) + 1;
   return next;
 }

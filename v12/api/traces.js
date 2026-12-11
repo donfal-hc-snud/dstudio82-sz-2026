@@ -1,6 +1,6 @@
 import { meters } from '../src/model.js';
-import { normalizeRhythm } from '../src/shared-model.js';
-import { clearShared, readGallery, saveTrace } from '../server/gallery-store.js';
+import { normalizeRhythm, normalizeView } from '../src/shared-model.js';
+import { clearShared, readGallery, saveTrace, saveView } from '../server/gallery-store.js';
 
 const traceId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -9,9 +9,11 @@ function validate(body) {
   const s = body.settings;
   // v12 has flat curves only; helix is accepted from older pages and stored as false.
   if (!s || !Number.isInteger(s.meter) || !meters[s.meter] || (s.helix !== undefined && typeof s.helix !== 'boolean') || typeof s.startRight !== 'boolean') throw new Error('Invalid curve settings.');
+  // 1.7.0: each curve is archived with the panel values it was drawn with.
+  const view = normalizeView(body.view);
   return { id: body.id, createdAt: Date.now(), settings: {
     meter: s.meter, rhythm: normalizeRhythm(s.rhythm ?? '', s.meter), helix: false, startRight: s.startRight
-  }};
+  }, ...(view ? { view } : {}) };
 }
 
 function sameOrigin(req) {
@@ -65,10 +67,21 @@ export default async function handler(req, res) {
       return res.status(200).json(gallery);
     } catch { return res.status(503).json({ error: 'All clear delayed. Try again.' }); }
   }
-  let trace;
+  let trace, body;
   try {
     if (Number(req.headers['content-length']) > 12000) throw new Error('Input too large.');
-    trace = validate(typeof req.body === 'string' ? JSON.parse(req.body) : req.body);
+    body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+    if (body && body.kind === 'view') {
+      // 1.7.0: the panel values chosen last; archived, and opened by the next visit.
+      const view = normalizeView(body.view);
+      if (!view) throw new Error('Invalid panel values.');
+      try {
+        const gallery = await saveView(view, body.changedAt);
+        stamp();
+        return res.status(200).json(gallery);
+      } catch { return res.status(503).json({ error: 'Saving delayed. Your browser will retry.' }); }
+    }
+    trace = validate(body);
   } catch (error) { return res.status(400).json({ error: error.message }); }
   try {
     const gallery = await saveTrace(trace);

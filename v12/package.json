@@ -1,6 +1,6 @@
 {
   "name": "rhythmic-visual-v12-web",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,8 @@
     "test:stress": "node tests/stress-browser.mjs",
     "test:ripple": "node tests/ripple-steady.mjs",
     "test:keys": "node tests/keys-browser.mjs",
-    "test:sound": "node tests/sound-browser.mjs"
+    "test:sound": "node tests/sound-browser.mjs",
+    "test:view": "node tests/view-browser.mjs"
   },
   "engines": {
     "node": ">=20"
