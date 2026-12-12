@@ -8,7 +8,7 @@ button,input,select{font:inherit;color:inherit}button,select{height:28px;width:1
 .field{display:flex;align-items:center;height:26px;background:#000;padding:0 4px;border-top:1px solid rgba(120,120,120,.4);gap:8px}.field>span{pointer-events:none}.field input{width:100%;min-width:0;height:24px;padding:0;border:0;background:transparent}.field:focus-within{outline:1px solid #9ec1e5;outline-offset:-1px}#meter-info{margin-top:4px;height:40px;background:rgba(30,33,39,.96);padding:0 4px;line-height:18px;display:flex;flex-direction:column;justify-content:center}.actions{display:grid;gap:6px;margin-top:6px}.actions>button{background:#324150}#input-status{margin:18px 0 0;line-height:20px;min-height:40px;color:#dcdcdc}#input-status.invalid{color:#ff8264}#diagnostics{margin:0;line-height:20px;color:#dcdcdc}body.inverted #input-status:not(.invalid),body.inverted #diagnostics{color:#414141}
 .audio-row{position:absolute;top:0;left:0;right:0;height:28px;display:flex;align-items:center;gap:6px}.audio-row>button{width:32px;flex:none;height:28px;padding:0;background:#404d61}.audio-row>button[aria-pressed=false]{background:rgba(40,43,49,.96);color:#919191}.audio-row svg{display:block;width:32px;height:28px}.volume-control{position:relative;flex:1;min-width:0;height:22px;border:1px solid rgba(120,120,120,.4);background:linear-gradient(to right,#808080 0 var(--fill,50%),#000 var(--fill,50%) 100%);display:flex;align-items:center;padding-left:4px}.volume-control input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
 #jeongju-row{top:34px}#invert{position:absolute;top:68px}#invert[aria-pressed=true]{background:#cdd2d9;color:#191919}.meter-control{position:absolute;top:104px;height:92px;width:100%;background:rgba(30,33,39,.96);border-radius:4px}.meter-control>label{position:absolute;top:7px;left:12px}#meter-knob{position:absolute;left:0;top:0;width:90px;height:92px}#meter-knob svg{display:block;width:90px;height:92px;pointer-events:none}.dial-base,.dial-active{fill:none;stroke:#48505b;stroke-width:3}.dial-active{stroke:#9ec1e5}#meter-needle{stroke:#f0f0f0;stroke-width:2}#meter-dial{position:absolute;inset:24px 9px 4px;width:72px;height:64px;opacity:0;touch-action:none;cursor:ns-resize;margin:0}#meter-knob:focus-within{outline:1px solid #9ec1e5;outline-offset:-1px}#selected-meter{position:absolute;top:26px;left:80px;font:inherit}#meter-status{position:absolute;top:46px;left:80px;margin:0}#meter-order{position:absolute;top:65px;left:80px}#meter-select{position:absolute;top:0;left:75px;width:125px;height:92px;opacity:0;cursor:pointer}
-#camera-mode{position:absolute;top:204px}#audio-start{position:absolute;top:242px;background:#324150}.help{position:absolute;top:294px;width:100%;padding:0 10px 10px;border-radius:4px;background:rgba(25,28,34,.92);line-height:20px}.help>p{margin:12px 0 8px}.help button{margin-top:6px;width:100%;padding:0;background:#282b31}#shared-status,#audio-note{white-space:normal;overflow-wrap:anywhere;font:11px/16px OFBitmap,monospace;color:#afafaf}#ui-toggle{position:fixed;z-index:4;right:16px;bottom:4px;width:auto;height:18px;padding:0 4px;background:#282b31;font-size:11px}#error{position:fixed;top:25%;left:25%;right:25%;padding:20px;background:#1e2127;border:1px solid #ff8264;z-index:10;line-height:20px}.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}body.controls-hidden .panel{display:none}
+#camera-mode{position:absolute;top:204px}#audio-start{position:absolute;top:242px;background:#324150}.help{position:absolute;top:294px;width:100%;padding:0 10px 10px;border-radius:4px;background:rgba(25,28,34,.92);line-height:20px}.help>p{margin:12px 0 8px}.help button{margin-top:6px;width:100%;padding:0;background:#282b31}#shared-status,#audio-note{white-space:normal;overflow-wrap:anywhere;font:11px/16px OFBitmap,monospace;color:#afafaf}.ui-toggle{position:fixed;z-index:4;bottom:4px;width:auto;height:18px;padding:0 4px;background:#282b31;font-size:11px}#ui-toggle-left{left:16px}#ui-toggle-right{right:16px}#error{position:fixed;top:25%;left:25%;right:25%;padding:20px;background:#1e2127;border:1px solid #ff8264;z-index:10;line-height:20px}.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}body.left-hidden .panel.left,body.right-hidden .panel.right{display:none}
 @media(max-width:650px){.left{width:min(246.667px,calc(50vw - 20px));left:8px}.right{width:min(200px,calc(50vw - 20px));right:8px}.slider-head input{width:52px}.slider-head>span{overflow:hidden;text-overflow:ellipsis}.slider-head{font-size:11px}.actions button{font-size:11px;padding:0 4px}#meter-select{width:calc(100% - 75px)}#error{left:8px;right:8px}}
 .audio-row button[aria-pressed=true] .mute-cross,.audio-row button[aria-pressed=false] .waves{display:none}
 #active-status{margin:18px 0 0;line-height:20px;color:#dcdcdc}body.inverted #active-status{color:#414141}#input-status{margin-top:0}
@@ -25,7 +25,7 @@ button,input,select{font:inherit;color:inherit}button,select{height:28px;width:1
 /* 1.4.0: Tap rhythm sits at the bottom centre of the screen, on the vertical axis the curves
    are framed on (the camera centres the curves horizontally). */
 #tap{position:fixed;z-index:3;left:50%;bottom:28px;transform:translateX(-50%);width:220px;height:32px;padding:0 10px;border-radius:4px;background:#282b31;color:#f0f0f0;text-align:center}
-body.controls-hidden #tap{display:none}
+body.left-hidden.right-hidden #tap{display:none}
 /* Export buttons, right panel: hidden until Ctrl+Alt+Shift+E. */
 #export-tools{display:flex;flex-direction:column;gap:6px;margin-top:10px}#export-tools[hidden]{display:none}#export-tools button{margin:0;width:100%;padding:0 10px;background:#324150}
 
@@ -38,9 +38,22 @@ body.controls-hidden #tap{display:none}
 .key-caption{font:11px/32px OFBitmap,monospace;color:#afafaf;padding:0 4px}body.inverted .key-caption{color:#414141}
 #tap-note{position:fixed;z-index:3;bottom:28px;left:calc(50% + 118px + 116px);width:min(260px,calc(50vw - 118px - 116px - 232px));margin:0;min-height:32px;display:flex;align-items:center;font:12px/16px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;color:#dcdcdc;word-break:keep-all}
 body.inverted #tap-note{color:#414141}
-body.controls-hidden .key-group,body.controls-hidden #tap-note{display:none}
+body.left-hidden.right-hidden .key-group,body.left-hidden #tap-note{display:none}
 @media (max-width:1200px){#tap-note{display:none}}
 /* Phones: no captions; Tap narrows so both arrow pairs still fit beside it. */
 @media (max-width:650px){.key-caption{display:none}#tap{width:min(220px,calc(100vw - 168px))}#keys-invert{right:calc(50% + min(110px,50vw - 84px) + 4px)}#keys-meter{left:calc(50% + min(110px,50vw - 84px) + 4px)}
- /* 1.5.2: on phones Hide UI hides only the panels; Tap and the arrow keys stay. */
- body.controls-hidden #tap{display:block}body.controls-hidden .key-group{display:flex}}
+ /* 1.5.2: on phones hiding the UI hides only the panels; Tap and the arrow keys stay. */
+ body.left-hidden.right-hidden #tap{display:block}body.left-hidden.right-hidden .key-group{display:flex}}
+
+/* 1.8.0 layout: Invert and Camera mode are left-panel buttons; every description (meter info,
+   active rhythm, input messages, diagnostics) sits in the right panel under the key help;
+   the English tap hint is left of the Up/Down pair; Hide left UI / Hide right UI at the bottom. */
+#invert,#camera-mode{position:static}
+.meter-control{top:68px}#audio-start{top:172px}.help{top:212px}
+#descriptions{margin-top:10px}#descriptions #meter-info{margin-top:0}
+#descriptions p{white-space:normal;overflow-wrap:anywhere}#descriptions #active-status{margin:10px 0 0}#descriptions #input-status{min-height:20px}
+#version-label{left:112px}
+#tap-note{left:auto;right:calc(50% + 250px);width:min(260px,calc(50vw - 250px - 280px));justify-content:flex-end;text-align:right;font-family:OFBitmap,monospace;font-size:11px;line-height:16px;word-break:normal}
+#descriptions{padding:0 4px;font-size:11px;line-height:18px}#descriptions #meter-info{height:auto;padding:4px 6px;line-height:16px;margin:0 -4px}
+#descriptions #active-status,#descriptions #input-status,#descriptions #diagnostics{line-height:18px}
+#tap-note{right:calc(50% + 244px);width:min(300px,calc(50vw - 244px - 280px))}

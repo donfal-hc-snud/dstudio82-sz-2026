@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.7.0)
+# RhythmicVisual v12 — Web (1.8.0)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -54,6 +54,12 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 `npm test`(단위 26개), `npm run test:view`(두 관객: 마지막 값으로 열림, 동시 변경 시 늦은 값이 남음, 커브마다 값 보관, 라벨 색), `npm run test:ripple`(`PROD_SIM=1 npm run dev`로 띄운 실제 배포와 비슷한 조건—CDN 캐시, 1.4초 Blob 읽기, 네트워크 지연, 서버 시계 차이—에서 90초 동안 큰 원이 한 번도 튀지 않는지)와 `tests/browser.mjs`, `tests/stress-browser.mjs`, `tests/keys-browser.mjs`(1.5.0 패널 이름·Rhythm 패널·하단 화살표 키·한글 안내·휴대폰 배치)(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
 
 ## 변경 기록
+
+### v12 1.8.0 (2026-12-12)
+- 화면 배치 변경: **Invert**와 **Camera: PERSPECTIVE/ORTHOGRAPHIC** 버튼을 왼쪽 패널(Curve colors 아래, All clear 위)로 옮김.
+- 설명은 모두 오른쪽 패널로: 키 안내 아래에 박자 정보(예: 12/3 / 4 beats …), Active, 입력 메시지, 진단 정보(Figures · depth · Opacity · Render · Max · Spectrum · Polyline).
+- Tap 안내문을 영어로 바꾸고 Up/Down 버튼 왼쪽으로 옮김: "Press the space bar at irregular intervals to create the rhythm shape you want." (창 폭 1200px 이하에서는 숨김).
+- **Hide UI**를 **Hide left UI**(왼쪽 아래)와 **Hide right UI**(오른쪽 아래)로 나눔. 왼쪽을 숨기면 왼쪽 패널과 안내문, 오른쪽을 숨기면 오른쪽 패널이 숨겨지고, 둘 다 숨기면 Tap 줄도 숨겨집니다(휴대폰에서는 Tap과 화살표가 계속 보이며, 처음에는 양쪽 모두 숨긴 채로 열림). Ctrl+Alt+Shift+E로 Export 버튼을 띄우면 오른쪽이 다시 보입니다.
 
 ### v12 1.7.0 (2026-12-11)
 - 기본값 대신 마지막 관객이 정한 패널 값으로 열림(서버 저장, 동시 접속 시 가장 늦은 변경이 남음, 모든 저장값과 커브별 값 영구 보관, 오프라인이면 이 브라우저의 마지막 값). 히스토리 8 × 8 유지.

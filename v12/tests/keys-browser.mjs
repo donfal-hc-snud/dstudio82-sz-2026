@@ -9,11 +9,11 @@ try{
  await page.goto(base);await page.waitForFunction(()=>window.rhythmic?.frame>20);
  const heads=await page.locator('#controls h2').allTextContents();assert.deepEqual(heads.map(h=>h.replace('−','')),['Light adjusting','Distances adjusting','Rhythm']);
  const box=id=>page.locator(id).boundingBox();
- const [dist,rgui,tap,ki,km,note,right]=await Promise.all(['#distance-panel','#rhythm-gui','#tap','#keys-invert','#keys-meter','#tap-note','.panel.right'].map(box));
+ const [dist,rgui,tap,ki,km,note,right]=await Promise.all(['#distance-panel','#rhythm-gui','#tap','#keys-invert','#keys-meter','#tap-note','.panel.left'].map(box));
  assert.ok(rgui.y>=dist.y+dist.height,'rhythm below distances');
- assert.ok(ki.x+ki.width<=tap.x&&km.x>=tap.x+tap.width&&note.x>=km.x+km.width&&note.x+note.width<=right.x,'bottom row order');
+ assert.ok(ki.x+ki.width<=tap.x&&km.x>=tap.x+tap.width&&note.x+note.width<=ki.x&&note.x>=right.x+right.width,'bottom row order (1.8.0: hint left of Up/Down)');
  assert.ok(Math.abs(ki.y-tap.y)<1&&Math.abs(km.y-tap.y)<1,'same row');
- assert.equal(await page.locator('#tap-note').textContent(),'스페이스 버튼을 불규칙적으로 눌러서 원하는 리듬꼴을 생성하세요');
+ assert.equal(await page.locator('#tap-note').textContent(),'Press the space bar at irregular intervals to create the rhythm shape you want.');
  await page.locator('#key-down').click();assert.equal(await page.evaluate(()=>rhythmic.state.invert),false);
  await page.locator('#key-up').click();assert.equal(await page.evaluate(()=>rhythmic.state.invert),true);
  const before=await page.locator('#selected-meter').textContent();await page.locator('#key-right').click();await page.waitForTimeout(100);
@@ -25,15 +25,20 @@ try{
  const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});m.on('pageerror',e=>errors.push(e.message));
  await m.goto(base);await m.waitForFunction(()=>window.rhythmic?.frame>20);
  // 1.5.2: phone opens with UI hidden, but Tap and arrow keys stay usable.
- assert.ok(await m.evaluate(()=>document.body.classList.contains('controls-hidden')));assert.equal(await m.locator('.panel.left').isVisible(),false);
+ assert.ok(await m.evaluate(()=>document.body.classList.contains('left-hidden')&&document.body.classList.contains('right-hidden')));assert.equal(await m.locator('.panel.left').isVisible(),false);
  for(const id of ['#tap','#key-up','#key-down','#key-left','#key-right'])assert.ok(await m.locator(id).isVisible(),id+' visible while hidden');
  await m.locator('#key-down').tap();assert.equal(await m.evaluate(()=>rhythmic.state.invert),false);await m.locator('#key-up').tap();
  await m.locator('#tap').tap();
- await m.locator('#ui-toggle').click();
+ await m.locator('#ui-toggle-left').click();await m.locator('#ui-toggle-right').click();
  const [mt,mi,mm]=await Promise.all(['#tap','#keys-invert','#keys-meter'].map(id=>m.locator(id).boundingBox()));
  assert.ok(mi.x>=0&&mi.x+mi.width<=mt.x&&mm.x>=mt.x+mt.width&&mm.x+mm.width<=390,'mobile fits '+JSON.stringify([mi,mt,mm]));
  assert.equal(await m.locator('#tap-note').isVisible(),false);await m.screenshot({path:`${os.tmpdir()}/v12-1.5-mobile.png`});
  assert.deepEqual(errors,[]);// desktop Hide UI still hides everything
- await page.locator('#ui-toggle').click();for(const id of ['#tap','#keys-invert','#keys-meter'])assert.equal(await page.locator(id).isVisible(),false,id+' hidden on desktop');
- console.log('PASS 1.5.2 layout');
+ // 1.8.0: Hide left UI hides the left panel and the hint; Hide right UI the right panel; both hide the Tap row.
+ await page.locator('#ui-toggle-left').click();assert.equal(await page.locator('.panel.left').isVisible(),false);assert.equal(await page.locator('#tap-note').isVisible(),false);assert.ok(await page.locator('.panel.right').isVisible()&&await page.locator('#tap').isVisible());assert.equal(await page.locator('#ui-toggle-left').textContent(),'Show left UI');
+ await page.locator('#ui-toggle-right').click();assert.equal(await page.locator('.panel.right').isVisible(),false);for(const id of ['#tap','#keys-invert','#keys-meter'])assert.equal(await page.locator(id).isVisible(),false,id+' hidden on desktop');
+ await page.locator('#ui-toggle-left').click();assert.ok(await page.locator('.panel.left').isVisible()&&await page.locator('#tap').isVisible()&&!(await page.locator('.panel.right').isVisible()));
+ // Invert and Camera are left-panel buttons; the descriptions are in the right panel.
+ for(const id of ['#invert','#camera-mode'])assert.equal(await page.locator('.panel.left '+id).count(),1,id);for(const id of ['#meter-info','#active-status','#input-status','#diagnostics'])assert.equal(await page.locator('.panel.right '+id).count(),1,id);
+ console.log('PASS 1.8.0 layout');
 }finally{await browser.close();}
