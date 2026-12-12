@@ -57,3 +57,10 @@ body.left-hidden.right-hidden .key-group,body.left-hidden #tap-note{display:none
 #descriptions{padding:0 4px;font-size:11px;line-height:18px}#descriptions #meter-info{height:auto;padding:4px 6px;line-height:16px;margin:0 -4px}
 #descriptions #active-status,#descriptions #input-status,#descriptions #diagnostics{line-height:18px}
 #tap-note{right:calc(50% + 244px);width:min(300px,calc(50vw - 244px - 280px))}
+
+/* 1.8.1: right panel = dark panels first (sound, meter, Enable sound, key help, meter info), then the
+   text descriptions; the tap hint sits under the left-panel buttons. */
+.help>#meter-info{margin:0 0 6px;height:auto;padding:6px 10px;line-height:16px;font-size:11px;border-radius:4px}
+#tap-note,body.left-hidden #tap-note{position:static;display:block;width:auto;min-height:0;margin:12px 0 0;text-align:left;justify-content:normal;color:#dcdcdc}
+body.inverted #tap-note{color:#414141}
+@media (max-width:1200px){#tap-note{display:block}}

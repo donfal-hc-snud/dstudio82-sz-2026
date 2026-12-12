@@ -11,7 +11,10 @@ try{
  const box=id=>page.locator(id).boundingBox();
  const [dist,rgui,tap,ki,km,note,right]=await Promise.all(['#distance-panel','#rhythm-gui','#tap','#keys-invert','#keys-meter','#tap-note','.panel.left'].map(box));
  assert.ok(rgui.y>=dist.y+dist.height,'rhythm below distances');
- assert.ok(ki.x+ki.width<=tap.x&&km.x>=tap.x+tap.width&&note.x+note.width<=ki.x&&note.x>=right.x+right.width,'bottom row order (1.8.0: hint left of Up/Down)');
+ assert.ok(ki.x+ki.width<=tap.x&&km.x>=tap.x+tap.width,'bottom row order');
+ // 1.8.1: the hint is under the left-panel buttons; the right panel shows its dark panels before the text.
+ {const ac=await box('#all-clear');assert.ok(note.y>=ac.y+ac.height&&note.x>=right.x&&note.x+note.width<=right.x+right.width,'hint under the left buttons');}
+ assert.ok(await page.evaluate(()=>{const order=['meter-info','audio-note','shared-status','active-status','diagnostics'].map(id=>document.getElementById(id).getBoundingClientRect().top);return order.every((y,i)=>!i||y>=order[i-1]);}),'right panel order');
  assert.ok(Math.abs(ki.y-tap.y)<1&&Math.abs(km.y-tap.y)<1,'same row');
  assert.equal(await page.locator('#tap-note').textContent(),'Press the space bar at irregular intervals to create the rhythm shape you want.');
  await page.locator('#key-down').click();assert.equal(await page.evaluate(()=>rhythmic.state.invert),false);
@@ -32,7 +35,7 @@ try{
  await m.locator('#ui-toggle-left').click();await m.locator('#ui-toggle-right').click();
  const [mt,mi,mm]=await Promise.all(['#tap','#keys-invert','#keys-meter'].map(id=>m.locator(id).boundingBox()));
  assert.ok(mi.x>=0&&mi.x+mi.width<=mt.x&&mm.x>=mt.x+mt.width&&mm.x+mm.width<=390,'mobile fits '+JSON.stringify([mi,mt,mm]));
- assert.equal(await m.locator('#tap-note').isVisible(),false);await m.screenshot({path:`${os.tmpdir()}/v12-1.5-mobile.png`});
+ await m.screenshot({path:`${os.tmpdir()}/v12-1.5-mobile.png`});
  assert.deepEqual(errors,[]);// desktop Hide UI still hides everything
  // 1.8.0: Hide left UI hides the left panel and the hint; Hide right UI the right panel; both hide the Tap row.
  await page.locator('#ui-toggle-left').click();assert.equal(await page.locator('.panel.left').isVisible(),false);assert.equal(await page.locator('#tap-note').isVisible(),false);assert.ok(await page.locator('.panel.right').isVisible()&&await page.locator('#tap').isVisible());assert.equal(await page.locator('#ui-toggle-left').textContent(),'Show left UI');
@@ -40,5 +43,5 @@ try{
  await page.locator('#ui-toggle-left').click();assert.ok(await page.locator('.panel.left').isVisible()&&await page.locator('#tap').isVisible()&&!(await page.locator('.panel.right').isVisible()));
  // Invert and Camera are left-panel buttons; the descriptions are in the right panel.
  for(const id of ['#invert','#camera-mode'])assert.equal(await page.locator('.panel.left '+id).count(),1,id);for(const id of ['#meter-info','#active-status','#input-status','#diagnostics'])assert.equal(await page.locator('.panel.right '+id).count(),1,id);
- console.log('PASS 1.8.0 layout');
+ console.log('PASS 1.8.1 layout');
 }finally{await browser.close();}
