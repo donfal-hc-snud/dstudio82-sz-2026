@@ -32,6 +32,15 @@ export function intervalSounds(count, order) {
   if (order.length >= 3 && count > 1 && count % order.length === 1) out[count - 1] = order[1];
   return out;
 }
+// A 0.1 s silent 8 kHz mono WAV as a data URL.
+function silentWav() {
+  const n = 800, bytes = new Uint8Array(44 + n), v = new DataView(bytes.buffer), text = (o, s) => [...s].forEach((c, i) => { bytes[o + i] = c.charCodeAt(0); });
+  text(0, 'RIFF'); v.setUint32(4, 36 + n, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true);
+  bytes.fill(128, 44);
+  let binary = ''; for (const b of bytes) binary += String.fromCharCode(b);
+  return 'data:audio/wav;base64,' + btoa(binary);
+}
 const shuffled = (list, random) => { const v = [...list]; for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; } return v; };
 
 export class AudioEngine {
@@ -54,7 +63,13 @@ export class AudioEngine {
   }
   async unlock() {
     if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      // 1.8.4 (phones): play through the iPhone ring/silent switch. Safari 17+ has audioSession;
+      // older iOS needs a looping silent <audio> element to switch the session to playback.
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ }
+      if (!navigator.audioSession && /iP(hone|ad|od)|Macintosh.*Mobile/.test(navigator.userAgent + (navigator.maxTouchPoints > 1 ? ' Mobile' : ''))) {
+        try { this.keepAlive = new Audio(silentWav()); this.keepAlive.loop = true; this.keepAlive.setAttribute('playsinline', ''); this.keepAlive.play().catch(() => {}); } catch { /* ignore */ }
+      }
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
       // jing + jeongju -> 1/4 -> soft limiter (curve of softLimit over ±4) -> output
       this.bus = this.ctx.createGain();
       this.bus.gain.value = .25;
@@ -70,7 +85,7 @@ export class AudioEngine {
       this.jeongjuGain.connect(this.bus);
       this.updateGains();
       this.ctx.onstatechange = () => this.sync(true);
-      this.wake = () => { if (!document.hidden && this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); };
+      this.wake = () => { if (!document.hidden && this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') { this.ctx.resume().catch(() => {}); this.keepAlive?.play().catch(() => {}); } };
       document.addEventListener('visibilitychange', this.wake);
       this.loading = this.load();
       this.timer = setInterval(() => this.tick(), 25);

@@ -38,5 +38,12 @@ try{
  await page.locator('#jeongju-volume').evaluate(e=>{e.value='0.25';e.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.deepEqual(await page.evaluate(()=>[rhythmic.audio.volume,rhythmic.audio.jeongjuVolume,+rhythmic.audio.jeongjuGain.gain.value.toFixed(4)]),[1,.25,.1]);
  await page.screenshot({path:`${os.tmpdir()}/v12-1.6-sound.png`});
- assert.deepEqual(errors,[]);console.log('PASS 1.6.0 sound',JSON.stringify({jing:jing.length,jeongju:jj.length,sounds:jj.map(s=>s.sound).join(''),names:await page.evaluate(()=>rhythmic.audio.frontNames())}));
+ // 1.8.4: on a phone (panels hidden, Enable sound out of sight) the first touch turns sound on.
+ {const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});m.on('pageerror',e=>errors.push(e.message));await m.goto(base);await m.waitForFunction(()=>window.rhythmic?.frame>3,{timeout:60000});
+  assert.equal(await m.evaluate(()=>rhythmic.audio.ctx),null,'silent before any touch');assert.equal(await m.locator('#audio-start').isVisible(),false);
+  await m.locator('#tap').tap();
+  await m.waitForFunction(()=>rhythmic.audio.ctx?.state==='running'&&rhythmic.audio.available.length===3&&!!rhythmic.audio.buffer,{timeout:20000});
+  await m.waitForFunction(()=>rhythmic.audio.started>0||rhythmic.shared.display(rhythmic.now()).empty,{timeout:20000});
+  assert.equal(await m.locator('#audio-start').textContent(),'Sound enabled');await m.close();}
+ assert.deepEqual(errors,[]);console.log('PASS 1.8.4 sound',JSON.stringify({jing:jing.length,jeongju:jj.length,sounds:jj.map(s=>s.sound).join(''),names:await page.evaluate(()=>rhythmic.audio.frontNames())}));
 }finally{await browser.close();}
