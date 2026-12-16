@@ -1,4 +1,4 @@
-# RhythmicVisual v12 — Web (1.8.2)
+# RhythmicVisual v12 — Web (1.8.3)
 
 openFrameworks **v11** 웹 포트(`../v11/`)를 바탕으로 전시용으로 단순화한 버전입니다. v11 웹 폴더는 그대로 보존합니다. Vercel Functions와 private Blob 저장소로 모든 접속자의 리듬 기록을 보존하며, v11과 같은 저장소를 이어서 사용하므로 지금까지의 히스토리가 그대로 보입니다.
 
@@ -54,6 +54,10 @@ Vercel 프로젝트 `rhythm-visualiser` · **Root Directory `v12`** · Build `np
 `npm test`(단위 26개), `npm run test:view`(두 관객: 마지막 값으로 열림, 동시 변경 시 늦은 값이 남음, 커브마다 값 보관, 라벨 색), `npm run test:ripple`(`PROD_SIM=1 npm run dev`로 띄운 실제 배포와 비슷한 조건—CDN 캐시, 1.4초 Blob 읽기, 네트워크 지연, 서버 시계 차이—에서 90초 동안 큰 원이 한 번도 튀지 않는지)와 `tests/browser.mjs`, `tests/stress-browser.mjs`, `tests/keys-browser.mjs`(1.5.0 패널 이름·Rhythm 패널·하단 화살표 키·한글 안내·휴대폰 배치)(Chrome + Playwright, `PLAYWRIGHT_MODULE` 지정 가능)로 확인합니다. 브라우저 테스트는 첫 프레임의 공유 히스토리, 마지막 박자 시작, v12 기본값과 삭제된 메뉴, 박자 순서, 두 화면에서의 All clear, 리플에 맞춘 징, 숨김 export(정투영·원근), 맨 앞 원격 커브의 드로잉, 큰 원이 끊기지 않는 입력 경계, Tap 버튼 위치를 검사합니다.
 
 ## 변경 기록
+
+### v12 1.8.3 (2026-12-16)
+- All clear가 누르는 즉시 이 화면을 비웁니다(서버 응답을 기다리지 않음). 서버 삭제는 뒤에서 보내고 실패하면 성공할 때까지 다시 보내며, 다른 화면은 서버가 비워진 뒤 따라 비워집니다. All clear 뒤에 그린 커브는 서버 삭제가 끝난 다음에 저장됩니다.
+- 왼쪽 버튼 순서: Apply next loop (Enter) · Restart my rhythm · Camera: Default view (R) · Camera: PERSPECTIVE/ORTHOGRAPHIC · History hide/visible · Curve colors · Invert · All clear (이름·대소문자·색은 그대로).
 
 ### v12 1.8.2 (2026-12-16)
 - 휴대폰에서는 기본으로 좌우 UI가 모두 숨겨진 채 열립니다. 화면 폭 650px 이하이거나, 터치 화면이면서 짧은 변이 600px 이하인 기기(가로로 눕힌 휴대폰 포함)가 대상이며, 첫 화면이 그려지기 전에 적용되어 UI가 잠깐 보였다 사라지지 않습니다. Tap과 화살표 버튼은 계속 보입니다. 오른쪽 아래·왼쪽 아래 Show 버튼으로 펼칠 수 있습니다.

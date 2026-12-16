@@ -45,11 +45,22 @@ try{
  assert.ok(mi.x>=0&&mi.x+mi.width<=mt.x&&mm.x>=mt.x+mt.width&&mm.x+mm.width<=390,'mobile fits '+JSON.stringify([mi,mt,mm]));
  await m.screenshot({path:`${os.tmpdir()}/v12-1.5-mobile.png`});
  assert.deepEqual(errors,[]);// desktop Hide UI still hides everything
+ // 1.8.3: left buttons in the agreed order.
+ assert.deepEqual(await page.locator('.actions button').evaluateAll(b=>b.map(x=>x.id)),['apply','clear-all','camera-reset','camera-mode','history-toggle','random-toggle','invert','all-clear']);
+ // 1.8.3: All clear empties the screen at once, even when the server answers slowly.
+ await page.evaluate(()=>{document.getElementById('rhythm').value='';rhythmic.apply();});await page.waitForFunction(()=>!rhythmic.shared.display(rhythmic.now()).empty,{timeout:30000});
+ await page.route('**/api/traces',async r=>{if(r.request().method()==='DELETE')await new Promise(res=>setTimeout(res,3000));await r.continue();});
+ await page.evaluate(()=>{if(rhythmic.state.invert)document.getElementById('invert').click();});
+ const instant=await page.evaluate(()=>{document.getElementById('all-clear').click();return [rhythmic.shared.display(rhythmic.now()).empty,rhythmic.state.invert,document.getElementById('all-clear').disabled];});
+ assert.deepEqual(instant,[true,true,false],'All clear acts at once');
+ await page.waitForFunction(()=>!rhythmic.shared.pendingClear,{timeout:20000});await page.unroute('**/api/traces');
+ assert.equal((await (await fetch(base+'/api/traces')).json()).figures.length,0,'server cleared too');
+ assert.ok(await page.evaluate(()=>rhythmic.shared.display(rhythmic.now()).empty));
  // 1.8.0: Hide left UI hides the left panel and the hint; Hide right UI the right panel; both hide the Tap row.
  await page.locator('#ui-toggle-left').click();assert.equal(await page.locator('.panel.left').isVisible(),false);assert.equal(await page.locator('#tap-note').isVisible(),false);assert.ok(await page.locator('.panel.right').isVisible()&&await page.locator('#tap').isVisible());assert.equal(await page.locator('#ui-toggle-left').textContent(),'Show left UI');
  await page.locator('#ui-toggle-right').click();assert.equal(await page.locator('.panel.right').isVisible(),false);for(const id of ['#tap','#keys-invert','#keys-meter'])assert.equal(await page.locator(id).isVisible(),false,id+' hidden on desktop');
  await page.locator('#ui-toggle-left').click();assert.ok(await page.locator('.panel.left').isVisible()&&await page.locator('#tap').isVisible()&&!(await page.locator('.panel.right').isVisible()));
  // Invert and Camera are left-panel buttons; the descriptions are in the right panel.
  for(const id of ['#invert','#camera-mode'])assert.equal(await page.locator('.panel.left '+id).count(),1,id);for(const id of ['#meter-info','#active-status','#input-status','#diagnostics'])assert.equal(await page.locator('.panel.right '+id).count(),1,id);
- console.log('PASS 1.8.2 layout');
+ console.log('PASS 1.8.3 layout');
 }finally{await browser.close();}

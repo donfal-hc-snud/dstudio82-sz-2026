@@ -1,4 +1,4 @@
-import { galleryLoop, emptyGallery, appendTrace } from './shared-model.js';
+import { galleryLoop, emptyGallery, appendTrace, clearGallery } from './shared-model.js';
 
 const queueKey = 'rhythm-gallery-pending-v1', viewKey = 'rhythm-view-last-v1';
 
@@ -121,6 +121,7 @@ export class SharedGallery {
   async flush() {
     // A delayed panel-value save never holds back the curves.
     let viewError = null;
+    await this.flushClear(); // curves drawn after All clear must reach the server after it
     try { await this.flushView(); } catch (error) { viewError = error; }
     while (this.queue.length) {
       const trace = this.queue[0];
@@ -153,7 +154,7 @@ export class SharedGallery {
       do {
         this.again = false;
         try { await this.flush(); } catch (error) { saveError = error; }
-      } while ((this.again || this.pendingView) && !saveError);
+      } while ((this.again || this.pendingView || this.pendingClear) && !saveError);
       // Always read the gallery, even while a save is still pending.
       const sent = Date.now();
       const response = await fetch('/api/traces');
@@ -197,11 +198,23 @@ export class SharedGallery {
     return view;
   }
   // Empty the shared view on every screen. Unsaved traces from before the clear are dropped.
-  async clearAll() {
-    const response = await fetch('/api/traces', { method: 'DELETE' });
-    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'All clear failed. Try again.');
+  // 1.8.3: All clear empties this screen at once; the server is told in the background (retried
+  // until it succeeds) and every other screen follows when it reads the cleared gallery.
+  clearAll() {
+    this.gallery = clearGallery(this.gallery);
     this.queue = [];
     this.remember();
+    this.pendingClear = true;
+    this.status('Shared gallery · clearing every screen…');
+    if (this.busy) this.again = true;
+    else this.sync();
+  }
+  async flushClear() {
+    if (!this.pendingClear) return;
+    let response;
+    try { response = await fetch('/api/traces', { method: 'DELETE' }); } catch { throw new Error('All clear pending · offline · retrying'); }
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || 'All clear pending · retrying');
+    this.pendingClear = false;
     this.accept(await response.json());
     this.status(`Shared gallery · cleared · ${this.gallery.sequence} changes`);
   }
