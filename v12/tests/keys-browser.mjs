@@ -25,7 +25,15 @@ try{
  await page.keyboard.down('ArrowRight');assert.ok(await page.locator('#key-right').evaluate(e=>e.classList.contains('pressed')));await page.keyboard.up('ArrowRight');
  assert.ok(!(await page.locator('#key-right').evaluate(e=>e.classList.contains('pressed'))));
  await page.waitForTimeout(1500);await page.screenshot({path:`${os.tmpdir()}/v12-1.5-desktop.png`});
- const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});m.on('pageerror',e=>errors.push(e.message));
+// 1.8.2: a phone held sideways (wider than 650 px) still opens with both sides hidden, already at the first
+ // paint, and keeps Tap and the arrow keys.
+ {const l=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,screen:{width:390,height:844}});await l.goto(base,{waitUntil:'domcontentloaded'});
+  assert.ok(await l.evaluate(()=>document.documentElement.classList.contains('mobile')&&document.body.classList.contains('left-hidden')&&document.body.classList.contains('right-hidden')),'hidden before the app starts');
+  await l.waitForFunction(()=>window.rhythmic?.frame>3,{timeout:60000});
+  assert.equal(await l.locator('.panel.left').isVisible(),false);assert.equal(await l.locator('.panel.right').isVisible(),false);
+  for(const id of ['#tap','#key-up','#key-right'])assert.ok(await l.locator(id).isVisible(),id+' visible sideways');
+  assert.equal(await l.locator('#ui-toggle-left').textContent(),'Show left UI');await l.close();}
+  const m=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});m.on('pageerror',e=>errors.push(e.message));
  await m.goto(base);await m.waitForFunction(()=>window.rhythmic?.frame>20);
  // 1.5.2: phone opens with UI hidden, but Tap and arrow keys stay usable.
  assert.ok(await m.evaluate(()=>document.body.classList.contains('left-hidden')&&document.body.classList.contains('right-hidden')));assert.equal(await m.locator('.panel.left').isVisible(),false);
@@ -43,5 +51,5 @@ try{
  await page.locator('#ui-toggle-left').click();assert.ok(await page.locator('.panel.left').isVisible()&&await page.locator('#tap').isVisible()&&!(await page.locator('.panel.right').isVisible()));
  // Invert and Camera are left-panel buttons; the descriptions are in the right panel.
  for(const id of ['#invert','#camera-mode'])assert.equal(await page.locator('.panel.left '+id).count(),1,id);for(const id of ['#meter-info','#active-status','#input-status','#diagnostics'])assert.equal(await page.locator('.panel.right '+id).count(),1,id);
- console.log('PASS 1.8.1 layout');
+ console.log('PASS 1.8.2 layout');
 }finally{await browser.close();}

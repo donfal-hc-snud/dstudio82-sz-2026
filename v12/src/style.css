@@ -64,3 +64,6 @@ body.left-hidden.right-hidden .key-group,body.left-hidden #tap-note{display:none
 #tap-note,body.left-hidden #tap-note{position:static;display:block;width:auto;min-height:0;margin:12px 0 0;text-align:left;justify-content:normal;color:#dcdcdc}
 body.inverted #tap-note{color:#414141}
 @media (max-width:1200px){#tap-note{display:block}}
+
+/* 1.8.2: phones in any orientation (html.mobile) keep Tap and the arrow keys while both sides are hidden. */
+html.mobile body.left-hidden.right-hidden #tap{display:block}html.mobile body.left-hidden.right-hidden .key-group{display:flex}
